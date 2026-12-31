@@ -1,0 +1,90 @@
+:root{color-scheme:light;--ink:#111;--green:#0b4a2f;--soft:#dcefe3;--line:#8c9a91;--warn:#fff0c2;--red:#a31212}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#fff}
+body{margin:0;background:#fff;color:var(--ink);font:20px/1.45 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
+main{max-width:560px;margin:0 auto;padding:12px 16px 32px}
+h1{font-size:30px;line-height:1.25;margin:0;font-weight:700}
+h2{font-size:24px;margin:28px 0 8px}
+p{margin:6px 0}
+button,input{font:inherit;color:inherit}
+button{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offset:2px}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:60px;padding:8px 10px;border:2px solid #333;border-radius:12px;background:#fff;font-size:22px;font-weight:600;text-align:center;line-height:1.25}
+.btn:active,.tile:active,.keys button:active{background:#cfe3d6}
+.btn[disabled]{border-color:#c3cac5;color:#5f6862;background:#f3f5f3;cursor:default}
+.go{min-height:68px;border-color:var(--green);background:var(--green);color:#fff;font-size:25px;font-weight:700}
+.go:active{background:#06301e}
+.go[disabled]{background:#e7ebe8;border-color:#c3cac5;color:#4d5650}
+.back{width:auto;display:inline-flex;min-height:52px;padding:4px 18px;font-size:20px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.stack{display:grid;gap:12px;margin-top:20px}
+.note{background:var(--warn);border-radius:12px;padding:12px 14px;margin:12px 0}
+.bad{color:var(--red);font-weight:700}
+.wait{padding:80px 0;text-align:center;font-size:24px}
+
+/* 看成績 */
+.top{background:var(--green);color:#fff;margin:-12px -16px 0;padding:14px 16px 18px;text-align:center;box-shadow:0 0 0 100vmax var(--green);clip-path:inset(0 -100vmax)}
+.top .team{font-size:20px}
+.top h1{font-size:36px}
+.champ{background:#fff;color:var(--green);border-radius:14px;padding:12px;margin-top:12px;font-size:22px;font-weight:700}
+.champ b{display:block;font-size:42px;line-height:1.2}
+.champ .why{color:#222;font-size:18px;font-weight:500;line-height:1.4;margin-top:6px}
+.head{display:flex;justify-content:space-between;font-weight:700;padding:14px 0 6px;border-bottom:3px solid var(--ink)}
+.row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1.5px solid #b9c4bd}
+.row .k{width:32px;font-size:24px;font-weight:700;text-align:center}
+.row .who{flex:1}
+.row .who b{display:block;font-size:27px;line-height:1.25}
+.row .who span{font-size:18px;white-space:nowrap}
+.row .who i{font-style:normal;margin-left:16px}
+.row .net{width:40px;text-align:right;font-size:31px;font-weight:700}
+.cut{font-size:24px;white-space:nowrap}
+.cut b{font-size:31px}
+.tag{background:var(--soft);color:#053d22;border-radius:8px;padding:4px 9px;font-weight:700;white-space:nowrap}
+.hand{padding:10px 0;border-bottom:1.5px solid #b9c4bd;font-size:22px}
+.foot{margin-top:36px;padding-top:20px;border-top:3px solid #d5dcd7}
+.small{font-size:18px;text-align:center}
+
+/* 點名字 */
+.tile{display:flex;justify-content:space-between;align-items:center;gap:6px;width:100%;min-height:66px;padding:8px 12px;border:2px solid #555;border-radius:12px;background:#fff;font-size:25px;font-weight:600;text-align:left;line-height:1.2}
+.tile.on{background:var(--green);border-color:var(--green);color:#fff}
+.tile i{font-style:normal;font-size:19px;font-weight:600}
+.tile.on i{font-size:27px;font-weight:700}
+.tile.on i.t{font-size:19px;white-space:nowrap}
+.month{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:76px}
+.month.next{border-width:4px;border-color:var(--green)}
+.bar{position:sticky;bottom:0;background:#fff;border-top:3px solid var(--ink);margin:16px -16px -32px;padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
+.bar p{text-align:center;margin:0 0 6px;min-height:29px}
+
+/* 數字鍵 */
+.ask{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:76px}
+.ask h1{font-size:32px}
+.big{font-size:62px;font-weight:700;line-height:1;min-width:2.2ch;text-align:right;font-variant-numeric:tabular-nums}
+.big.old{color:#5f6862}
+.msg{min-height:30px;margin:0}
+.keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:6px 0 12px}
+.keys button{min-height:62px;border:2px solid #555;border-radius:12px;background:#fff;font-size:33px;font-weight:600}
+.keys button.w{font-size:22px}
+.keys span{display:block}
+.hcp{display:grid;grid-template-columns:1fr auto;align-items:center;margin-top:12px;font-size:23px;font-weight:600}
+.hcp .btn{width:auto;min-height:54px;padding:4px 20px}
+
+/* 檢查 */
+.tie{background:var(--warn);border:3px solid #b58900;border-radius:14px;padding:14px;margin:14px 0}
+.tie h2{margin:0 0 4px}
+.tie .two{margin-top:10px}
+.pickrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1.5px solid #b9c4bd}
+.pickrow div{flex:1}
+.pickrow b{font-size:24px;display:block}
+.pickrow .btn{width:auto;min-height:56px;padding:4px 22px;flex:none}
+.shot{display:block;width:100%;border:2px solid #555;border-radius:6px;margin:14px 0;-webkit-touch-callout:default}
+label{display:block;font-size:22px;font-weight:700;margin:18px 0 6px}
+input{width:100%;min-height:64px;font-size:28px;padding:8px 14px;border:2px solid #333;border-radius:12px;background:#fff}
+
+/* 螢幕窄，或手機開了「放大顯示」 */
+@media(max-width:350px){
+main{padding-inline:12px}.top{margin-inline:-12px}.bar{margin-inline:-12px;padding-inline:12px}
+.two{gap:8px}.tile{padding-inline:8px;font-size:23px;white-space:nowrap}.tile.on i{font-size:23px}.tile i,.tile.on i.t{font-size:17px}
+.row{gap:6px}.row .k{width:28px}.row .who b{font-size:25px}.row .who span{font-size:17px}.row .who i{margin-left:8px}.row .net{width:36px;font-size:28px}.tag{font-size:18px;padding-inline:6px}
+}
+
+.address{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;border:2px solid #555;border-radius:12px;padding:12px;margin:14px 0}

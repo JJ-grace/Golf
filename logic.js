@@ -1,0 +1,178 @@
+// 排名、積分、差點的規則，照 TY 2027-01-01 給的最新版 Excel（原檔/vba3.txt）。這個檔案不碰畫面，也不碰存檔，換資料庫時不用改。
+(function (root) {
+  const AWARD_BY_RANK = { 1: '冠軍', 2: '亞軍', 3: '季軍', 4: '殿軍', 5: '跳獎', 7: 'Lucky 7', 10: '跳獎', 15: '跳獎' };
+  const BB_MIN = 9;                                   // 淨桿排名要有 9 人以上（連冠軍 10 人參加）才有 BB
+  const POINTS = [20, 18, 16, 14, 12, 10, 8, 6];      // 淨桿第 1 到 8 名的積分
+  const CHAMPION_POINTS = 20, OTHER_POINTS = 4;       // 總桿冠軍；其他有來的人，BB 也是
+  const TARGET = 72;                                  // 淨桿低於這個，差點再扣
+  // 差點分五段：9 以下、10 到 18、19 到 26、27 到 34、35 以上。用這個月打球時的差點來分段。
+  const band = (h) => (h <= 9 ? 0 : h <= 18 ? 1 : h <= 26 ? 2 : h <= 34 ? 3 : 4);
+  const CUT_BY_RANK = { 1: [1, 2, 3, 4, 5], 2: [0, 1, 2, 3, 4], 3: [0, 0, 1, 2, 3], 4: [0, 0, 0, 1, 2], 5: [0, 0, 0, 0, 1] };
+  const CUT_PER_STROKE = [2, 4, 6, 8, 10];            // 每低 1 桿扣幾個 0.1
+  const HAND = [
+    { key: 'near', name: '近洞獎', max: 5 },
+    { key: 'eagle', name: '老鷹獎', max: 3 },
+    { key: 'birdie', name: '博蒂獎', max: 6 },
+  ];
+  const SEASON = [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5]; // 年度從 6 月到隔年 5 月
+
+  const seasonIndex = (month) => SEASON.indexOf(Number(month));
+  const monthId = (year, month) => year + '-' + String(month).padStart(2, '0');
+  const orderOf = (m) => Number(m.year) * 12 + seasonIndex(m.month);
+  const tieKey = (g, h) => g + '-' + h;
+
+  // 下次的差點。rank 0：總桿冠軍或 BB，不照名次扣，只看低於 72 桿的部分。
+  function nextHandicap(h, net, rank) {
+    const b = band(h);
+    let tenths = (h - (CUT_BY_RANK[rank] || [0, 0, 0, 0, 0])[b]) * 10;
+    if (net < TARGET) tenths -= (TARGET - net) * CUT_PER_STROKE[b];
+    return Math.max(0, Math.round(tenths / 10)); // 每次扣的都是 0.2 的倍數，不會剛好落在 .5
+  }
+
+  // data: { entries: {id: {g 總桿, h 差點}}, ties: {'總桿-差點': [id 依年紀先後]}, hand: {near:[id], ...} }
+  // barred: 這個年度已經拿過總桿冠軍的 id
+  function computeMonth(data, barred) {
+    barred = barred || new Set();
+    const ties = data.ties || {};
+    const list = Object.entries(data.entries || {})
+      .map(([id, e]) => ({ id, g: Number(e.g), h: Number(e.h), net: Number(e.g) - Number(e.h) }))
+      .filter((x) => x.g > 0 && Number.isFinite(x.net));
+
+    // 總桿和差點都一樣才算完全同分（淨桿和差點都一樣時，總桿也一定一樣），所以一組只要比一次年紀。
+    const byKey = {};
+    for (const x of list) (byKey[tieKey(x.g, x.h)] ||= []).push(x);
+    const groups = [];
+    const ageRank = {};
+    for (const [key, xs] of Object.entries(byKey)) {
+      if (xs.length < 2) continue;
+      const saved = Array.isArray(ties[key]) ? ties[key] : [];
+      const ids = xs.map((x) => x.id);
+      const solved = ids.every((id) => saved.includes(id));
+      if (solved) ids.forEach((id) => { ageRank[id] = saved.indexOf(id); });
+      groups.push({ key, g: xs[0].g, h: xs[0].h, ids, order: solved ? saved.filter((id) => ids.includes(id)) : null });
+    }
+    const byAge = (a, b) => (ageRank[a.id] ?? 0) - (ageRank[b.id] ?? 0);
+
+    const gross = [...list].sort((a, b) => a.g - b.g || b.h - a.h || byAge(a, b));
+    const champIndex = gross.findIndex((x) => !barred.has(x.id));
+    const champion = champIndex < 0 ? null : gross[champIndex];
+    const skipped = champIndex < 0 ? gross : gross.slice(0, champIndex); // 桿數更好但今年拿過的人
+
+    const ranks = list.filter((x) => x !== champion)
+      .sort((a, b) => a.net - b.net || a.h - b.h || byAge(a, b));
+    const n = ranks.length;
+    ranks.forEach((x, i) => {
+      x.rank = i + 1;
+      x.award = AWARD_BY_RANK[x.rank] || '';
+      if (n >= BB_MIN && x.rank === n - 1) x.award = 'BB'; // 只拿 BB，原本那個名次的獎從缺
+      x.points = x.award === 'BB' ? OTHER_POINTS : POINTS[i] ?? OTHER_POINTS;
+      x.next = nextHandicap(x.h, x.net, x.award === 'BB' ? 0 : x.rank);
+    });
+
+    if (champion) { champion.points = CHAMPION_POINTS; champion.next = nextHandicap(champion.h, champion.net, 0); }
+
+    const came = new Set(list.map((x) => x.id));
+    const hand = {};
+    for (const { key } of HAND) hand[key] = ((data.hand || {})[key] || []).filter((id) => came.has(id));
+    return { count: list.length, champion, skipped, ranks, groups, unsolved: groups.filter((x) => !x.order), hand };
+  }
+
+  // 依月份先後算每個已公布的月份，冠軍不重複要看同年度較早的月份。
+  // draft：把其中一個月換成還沒公布的內容來試算。
+  function computeAll(months, draft) {
+    const list = Object.values(months)
+      .map((m) => (draft && m.id === draft.id ? { id: m.id, year: m.year, month: m.month, data: draft.data }
+        : m.published ? { id: m.id, year: m.year, month: m.month, data: m.published } : null))
+      .filter(Boolean)
+      .sort((a, b) => orderOf(a) - orderOf(b));
+    const won = {};
+    const out = {};
+    for (const m of list) {
+      const barred = (won[m.year] ||= new Set());
+      const result = computeMonth(m.data, barred);
+      out[m.id] = { ...result, id: m.id, year: Number(m.year), month: Number(m.month) };
+      if (result.champion) barred.add(result.champion.id);
+    }
+    return { byId: out, order: list.map((m) => m.id) };
+  }
+
+  const everyone = (r) => (r.champion ? [r.champion, ...r.ranks] : r.ranks);
+
+  // 一個年度的積分，從 0 開始，把已公布的月份加起來。每次重算，所以改舊月份會自動跟著對。
+  // upTo：只算到這個月（含），成績圖片用。
+  function standings(all, year, upTo) {
+    const sum = {};
+    const ids = upTo ? all.order.slice(0, all.order.indexOf(upTo) + 1) : all.order;
+    for (const id of ids) {
+      const r = all.byId[id];
+      if (r.year !== Number(year)) continue;
+      for (const x of everyone(r)) { const s = (sum[x.id] ||= { id: x.id, points: 0, times: 0 }); s.points += x.points; s.times += 1; }
+    }
+    const list = Object.values(sum).sort((a, b) => b.points - a.points);
+    list.forEach((x, i) => { x.place = i && list[i - 1].points === x.points ? list[i - 1].place : i + 1; });
+    return list;
+  }
+
+  // 公布（data）或收回（data = null）一個月時，要存哪些東西：
+  //   next     { 月份 id: { 球員 id: 下次差點 } }，跟著那個月的公布內容一起存，之後才知道當時換成多少
+  //   hcp      { 球員 id: 新的目前差點 }
+  //   entries  { 還沒公布的後面月份 id: { 球員 id: 新差點 } }，先打好的成績跟著換
+  // 只有一個人最近一次打球的那個月會決定他目前的差點；後面月份打球時用過的差點不改。
+  // 人工改過的目前差點，除非這次算出來的結果和上次公布時不同，不然不動。
+  function plan(months, id, data, players) {
+    const rest = { ...months, [id]: { ...months[id], published: data } };
+    const after = computeAll(rest);
+    const out = { next: {}, hcp: {}, entries: {} };
+    for (const mid of after.order) {
+      const next = Object.fromEntries(everyone(after.byId[mid]).map((x) => [x.id, x.next]));
+      const had = months[mid].published && months[mid].published.next;
+      if (mid === id || (had && Object.keys(next).some((k) => next[k] !== had[k]))) out.next[mid] = next;
+    }
+    const published = Object.values(months).filter((m) => m.published).sort((a, b) => orderOf(b) - orderOf(a));
+    for (const p of Object.values(players)) {
+      const was = published.find((m) => m.published.entries[p.id]);
+      const nowId = [...after.order].reverse().find((mid) => rest[mid].published.entries[p.id]);
+      const applied = was && was.published.next ? was.published.next[p.id] : null;
+      const now = nowId && everyone(after.byId[nowId]).find((x) => x.id === p.id);
+      let to = null;
+      if (was && was.id === id && nowId !== id) { if (p.hcp === applied) to = Number(was.published.entries[p.id].h); } // 改成沒來，或整個月收回
+      else if (now && was && was.id === nowId && applied != null) { if (now.next !== applied) to = now.next; }
+      else if (now && nowId === id && now.next !== now.h) to = now.next;
+      if (to == null || to === p.hcp) continue;
+      out.hcp[p.id] = to;
+      for (const m of Object.values(months)) {
+        const e = !m.published && m.id !== id && orderOf(m) > orderOf(months[id]) && (m.entries || {})[p.id];
+        if (e && Number(e.h) === p.hcp) (out.entries[m.id] ||= {})[p.id] = to;
+      }
+    }
+    return out;
+  }
+
+  const face = (r) => JSON.stringify([r.champion && r.champion.id, r.ranks.map((x) => [x.id, x.award])]);
+
+  // 公布這個月之後，後面哪些已公布的月份會跟著變
+  function laterChanges(months, draft) {
+    const now = computeAll(months);
+    const then = computeAll(months, draft);
+    return then.order
+      .filter((id) => id !== draft.id && now.byId[id] && face(now.byId[id]) !== face(then.byId[id]))
+      .map((id) => ({ id, month: then.byId[id].month, before: now.byId[id].champion, after: then.byId[id].champion }));
+  }
+
+  const clean = (d) => {
+    const sort = (o) => Object.fromEntries(Object.entries(o || {}).sort(([a], [b]) => (a < b ? -1 : 1)));
+    const entries = {};
+    for (const [id, e] of Object.entries(sort(d.entries))) entries[id] = { g: Number(e.g), h: Number(e.h) };
+    // 只留還用得到的同分決定，免得舊的決定讓「有沒有改過」誤判
+    const used = computeMonth(d).groups.filter((x) => x.order);
+    const ties = sort(Object.fromEntries(used.map((x) => [x.key, x.order])));
+    const hand = {};
+    const came = (id) => id in entries;
+    for (const { key } of HAND) hand[key] = ((d.hand || {})[key] || []).filter(came);
+    return { entries, ties, hand };
+  };
+  const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
+
+  root.GolfLogic = { HAND, SEASON, seasonIndex, monthId, orderOf, tieKey, nextHandicap, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
+  if (typeof module !== 'undefined') module.exports = root.GolfLogic;
+})(typeof window !== 'undefined' ? window : globalThis);
