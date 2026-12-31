@@ -490,7 +490,7 @@
     if (ui.at !== at) return render();
     if (!msg) return done();
     if (fail) return fail(msg);
-    stay({ buf: '', msg });
+    stay(msg.startsWith('網路') ? { msg } : { buf: '', msg }); // 網路斷的話，打好的數字留著
   }
 
   app.addEventListener('click', (ev) => {

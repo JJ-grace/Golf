@@ -1,4 +1,5 @@
 -- 高爾夫球隊成績：自己的 schema，不碰同一個專案裡其他 app 的東西。
+-- Supabase 的網路連線不准沒有 where 的 update，所以只有一列的 golf.club 也要寫 where only_one。
 -- 外面只碰得到最下面五個 public.golf_* 函式；資料表沒有開放給任何人。
 create schema golf;
 revoke all on schema golf from public;
@@ -66,13 +67,13 @@ begin
   if coalesce(p_code, '') !~ '^[0-9]{6}$' or extensions.crypt(p_code, c.code_hash) <> c.code_hash then
     if c.fails + 1 >= 5 then
       update golf.club set fails = 0, locks = locks + 1, locked_until = now() + least(interval '15 minutes' * power(2, least(c.locks, 10)), interval '1 day')
-        returning locked_until into c.locked_until;
+        where only_one returning locked_until into c.locked_until;
       return jsonb_build_object('error', 'locked', 'wait', ceil(extract(epoch from c.locked_until - now())));
     end if;
-    update golf.club set fails = fails + 1;
+    update golf.club set fails = fails + 1 where only_one;
     return jsonb_build_object('error', 'code', 'left', 4 - c.fails);
   end if;
-  update golf.club set fails = 0, locks = 0, locked_until = null;
+  update golf.club set fails = 0, locks = 0, locked_until = null where only_one;
   t := encode(extensions.gen_random_bytes(32), 'hex');
   insert into golf.devices (token_hash) values (golf.h(t));
   delete from golf.devices where token_hash not in (select token_hash from golf.devices order by seen_at desc, created_at desc limit 30);
@@ -103,7 +104,7 @@ begin
   if (select count(*) from golf.docs) > 1500 then return jsonb_build_object('error', 'full'); end if;
   insert into golf.docs as d (kind, id, v, data) select e->>'k', e->>'id', 1, e->'d' from jsonb_array_elements(p_docs) e
     on conflict (kind, id) do update set v = d.v + 1, data = excluded.data;
-  update golf.club set rev = rev + 1 returning rev into r;
+  update golf.club set rev = rev + 1 where only_one returning rev into r;
   return jsonb_build_object('rev', r);
 end $$;
 
@@ -114,7 +115,7 @@ begin
   if not coalesce(golf.key_ok(p_key), false) then return jsonb_build_object('error', 'key'); end if;
   if not coalesce(golf.token_ok(p_token), false) then return jsonb_build_object('error', 'token'); end if;
   if coalesce(p_code, '') !~ '^[0-9]{6}$' then return jsonb_build_object('error', 'bad'); end if;
-  update golf.club set code_hash = extensions.crypt(p_code, extensions.gen_salt('bf', 8)), fails = 0, locks = 0, locked_until = null;
+  update golf.club set code_hash = extensions.crypt(p_code, extensions.gen_salt('bf', 8)), fails = 0, locks = 0, locked_until = null where only_one;
   delete from golf.devices where token_hash <> golf.h(p_token);
   return jsonb_build_object('ok', true);
 end $$;
@@ -128,7 +129,7 @@ begin
   if not coalesce(golf.token_ok(p_token), false) then return jsonb_build_object('error', 'token'); end if;
   select string_agg(substr('abcdefghjkmnpqrstuvwxyz23456789', 1 + get_byte(b, i) % 31, 1), '') into k
     from (select extensions.gen_random_bytes(28) b) s, generate_series(0, 27) i;
-  update golf.club set view_hash = golf.h(k);
+  update golf.club set view_hash = golf.h(k) where only_one;
   return jsonb_build_object('key', k);
 end $$;
 
