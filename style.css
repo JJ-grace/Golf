@@ -27,8 +27,9 @@ button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offse
 .top{background:var(--green);color:#fff;margin:-12px -16px 0;padding:14px 16px 18px;text-align:center;box-shadow:0 0 0 100vmax var(--green);clip-path:inset(0 -100vmax)}
 .top .team{font-size:20px}
 .top h1{font-size:36px}
-.champ{background:#fff;color:var(--green);border-radius:14px;padding:12px;margin-top:12px;font-size:22px;font-weight:700}
+.champ{background:#fff;color:var(--green);border-radius:14px;padding:12px;margin-top:12px;font-size:25px;font-weight:700}
 .champ b{display:block;font-size:42px;line-height:1.2}
+.champ .more{display:flex;justify-content:center;gap:26px;font-size:26px;line-height:1.35;margin-top:2px}
 .champ .why{color:#222;font-size:18px;font-weight:500;line-height:1.4;margin-top:6px}
 .head{display:flex;justify-content:space-between;font-weight:700;padding:14px 0 6px;border-bottom:3px solid var(--ink)}
 .row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1.5px solid #b9c4bd}

@@ -18,7 +18,7 @@
     const skip = r.skipped.map((x) => nameOf(x.id) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿');
     font(38, 500);
     const skipLines = skip.flatMap((t) => wrap(t, W - PAD * 2 - 40));
-    const ROW = 88, HEAD = 250, CH = 296 + skipLines.length * 52, TH = 80;
+    const ROW = 88, HEAD = 250, CH = 324 + (skipLines.length ? 14 + skipLines.length * 52 : 0), TH = 80;
     // 特別獎：左邊深綠色塊寫獎項，右邊放名字。名字整個一起換行，短的名字對齊成三欄
     const LABEL = 224, NX = PAD + LABEL + 32, NW = W - PAD - 20 - NX, LINE = 88, GAP = 18;
     const cards = prizes.map(({ award, people }) => {
@@ -52,9 +52,12 @@
     c.fillStyle = '#0b4a2f'; font(48, 700); c.fillText('總桿冠軍', W / 2, HEAD + 50);
     const champ = r.champion ? nameOf(r.champion.id) + '　' + r.champion.g + ' 桿' : '從缺';
     fit(champ, 86, 700, W - PAD * 2 - 40); c.fillText(champ, W / 2, HEAD + 134);
-    if (r.champion) { font(44, 500); c.fillText('積分 ' + pointsOf(r.champion.id), W / 2, HEAD + 204); }
+    if (r.champion) { // 差點、淨桿、積分平均排成三欄
+      font(58, 700);
+      ['差點 ' + r.champion.h, '淨桿 ' + (r.champion.g - r.champion.h), '積分 ' + pointsOf(r.champion.id)].forEach((t, i) => c.fillText(t, W / 2 + (i - 1) * 290, HEAD + 222));
+    }
     c.fillStyle = '#222'; font(38, 500);
-    skipLines.forEach((t, i) => c.fillText(t, W / 2, HEAD + 260 + i * 52));
+    skipLines.forEach((t, i) => c.fillText(t, W / 2, HEAD + 292 + i * 52));
 
     // 名次 姓名 總桿 差點 淨桿 積分 獎項
     const x = [PAD + 44, PAD + 98, 412, 530, 652, 784, 950];

@@ -49,7 +49,7 @@
 
   function resultList(r) {
     const why = r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : '';
-    const champ = `<div class="champ">總桿冠軍<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>${r.champion ? r.champion.g + ' 桿' : ''}${why}</div>`;
+    const champ = `<div class="champ">總桿冠軍<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>${r.champion ? `${r.champion.g} 桿<div class="more"><span>差點 ${r.champion.h}</span><span>淨桿 ${r.champion.g - r.champion.h}</span></div>` : ''}${why}</div>`;
     const rows = r.ranks.map((x) => `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net">${x.net}</span></div>`).join('');
     const list = r.ranks.length ? `<div class="head"><span>名次</span><span>淨桿</span></div>${rows}` : '';
     return { champ, list };
