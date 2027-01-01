@@ -1,99 +1,117 @@
-// 公布後的成績圖片：一張直的 PNG，不靠任何外部檔案。
+// 公布後的成績圖片：一張直的 PNG。字體在 fonts/，載不到就整張改用手機內建的字，照樣是完整的圖。
 (function () {
-  const FONT = '"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
-  const W = 1080, PAD = 36;
+  const W = 1080, L = 44, R = W - L;
+  const INK = '#1b2620', GREEN = '#14382a', PAPER = '#f7f2e6', BANDC = '#e7dbb8', GOLD = '#a98a4e', RULE = '#d3c9ad', RED = '#9c2718';
+  const WAIT = 6000;
+  const sheets = {};
+  // 載一份字體的清單（fonts/serif.css 或 fonts/sans.css）。清單很長，用到才載
+  window.golfSheet = (name) => sheets[name] || (sheets[name] = new Promise((ok, no) => {
+    const el = document.createElement('link');
+    el.rel = 'stylesheet'; el.href = 'fonts/' + name + '.css?v=1'; el.onload = () => ok();
+    el.onerror = () => { delete sheets[name]; el.remove(); no(new Error(name)); };
+    document.head.append(el);
+  }));
+
+  // 圖片要用的字都載好是 true；太慢或載不到是 false。只抓這張圖真的有的字
+  window.loadGolfFonts = function (r, nameOf, team, prizes) {
+    const names = r.ranks.map((x) => nameOf(x.id)).concat(prizes.flatMap((p) => p.people.map((x) => x[0]))).join('');
+    const jobs = [
+      ['700 90px "Golf Serif"', '總桿冠軍從缺特別獎年月成績 0123456789' + team + (r.champion ? nameOf(r.champion.id) : '')],
+      ['700 60px "Golf Sans"', '冠亞季殿軍跳獎近洞老鷹博蒂淨桿次 0123456789BLucky' + names],
+      ['500 50px "Golf Sans"', '名次姓總桿差點淨積分獎項今年拿過了改排， 0123456789' + r.skipped.map((x) => nameOf(x.id)).join('')],
+    ];
+    const all = Promise.all([window.golfSheet('serif'), window.golfSheet('sans')]).then(() => Promise.all(jobs.map(([f, t]) => document.fonts.load(f, t))));
+    return Promise.race([all.then(() => true, () => false), new Promise((k) => setTimeout(() => k(false), WAIT))]);
+  };
 
   // r：computeAll 的一個月；nameOf(id)；pointsOf(id) 是算到這個月的積分；prizes：[{ award: '近洞獎', people: [[姓名, 次數], …] }, …]
-  window.drawGolfPicture = function (r, nameOf, pointsOf, team, prizes) {
-    const canvas = document.createElement('canvas');
-    const c = canvas.getContext('2d');
-    const font = (size, weight) => { c.font = (weight || 500) + ' ' + size + 'px ' + FONT; };
-    const fit = (text, size, weight, max) => { do { font(size, weight); size -= 2; } while (c.measureText(text).width > max && size > 24); };
-    const wrap = (text, max) => {
-      const out = []; let line = '';
-      for (const ch of text) { if (c.measureText(line + ch).width > max) { out.push(line); line = '　'; } line += ch; }
-      return out.concat(line);
+  // ready：loadGolfFonts 的結果
+  window.drawGolfPicture = function (r, nameOf, pointsOf, team, prizes, ready) {
+    const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
+    canvas.width = W; canvas.height = 100;
+    const SERIF = (ready ? '"Golf Serif",' : '') + '"Songti TC","Noto Serif CJK TC",serif';
+    const SANS = (ready ? '"Golf Sans",' : '') + '"PingFang TC","Noto Sans TC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif';
+    const serif = (s) => { c.font = '700 ' + s + 'px ' + SERIF; }, sans = (s, w) => { c.font = (w || 500) + ' ' + s + 'px ' + SANS; };
+    // 字距：逐字畫，iPhone 舊版沒有 letterSpacing
+    const width = (t, tr) => [...t].reduce((n, ch) => n + c.measureText(ch).width + tr, 0) - tr;
+    const spaced = (t, x, y, tr, align) => {
+      let at = align === 'center' ? x - width(t, tr) / 2 : align === 'right' ? x - width(t, tr) : x;
+      c.textAlign = 'left'; for (const ch of t) { c.fillText(ch, at, y); at += c.measureText(ch).width + tr; }
     };
+    const fitted = (set, t, size, max) => { set(size); while (c.measureText(t).width > max && size > 30) set(size -= 2); return size; };
+    const line = (x0, y, x1, color, h) => { c.fillStyle = color; c.fillRect(x0, y, x1 - x0, h || 2); };
 
+    const has = !!r.champion, champ = has ? nameOf(r.champion.id) : '從缺', date = window.GolfLogic.dateText(r) + '成績';
+    // 比例照第一張圖：標題、名字和桿數同一行、差點淨桿積分一行
+    const gap = 56, strokes = has ? String(r.champion.g) : '';
+    const champW = (z) => { serif(z); let w = width(champ, 6); if (has) { w += gap + width('桿', 0) + 16; serif(Math.round(z * 1.1)); w += c.measureText(strokes).width; } return w; };
+    let big = 100; while (champW(big) > R - L - 20 && big > 40) big -= 2;
     const skip = r.skipped.map((x) => nameOf(x.id) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿');
-    font(38, 500);
-    const skipLines = skip.flatMap((t) => wrap(t, W - PAD * 2 - 40));
-    const ROW = 88, HEAD = 250, CH = 324 + (skipLines.length ? 14 + skipLines.length * 52 : 0), TH = 80;
-    // 特別獎：左邊深綠色塊寫獎項，右邊放名字。名字整個一起換行，短的名字對齊成三欄
-    const LABEL = 224, NX = PAD + LABEL + 32, NW = W - PAD - 20 - NX, LINE = 88, GAP = 18;
+    sans(42); const skipLines = skip.flatMap((t) => { const out = []; let s = ''; for (const ch of t) { if (c.measureText(s + ch).width > R - L) { out.push(s); s = ''; } s += ch; } return out.concat(s); });
+
+    // 位置都是字的基線
+    const BAND = 204, labelY = BAND + 84, nameY = labelY + 118, statsY = nameY + 94;
+    let y = has ? statsY : nameY; const skipY = y + 74; if (skipLines.length) y = skipY + (skipLines.length - 1) * 56;
+    const top = y + 60;
+
+    const ROW = 88, TH = 84, NX = 256, LINE = 84, GAP = 44;
     const cards = prizes.map(({ award, people }) => {
       const rows = [[]]; let at = 0;
       for (const [name, times] of people) {
-        const more = times > 1 ? times + ' 次' : '';
-        fit(name, 66, 700, NW - (more ? 120 : 0));
-        const f = c.font, nw = c.measureText(name).width;
-        font(46, 700);
-        const w = Math.max(218, nw + (more ? 32 + c.measureText(more).width : 0));
-        if (at && at + w > NW) { rows.push([]); at = 0; }
-        rows[rows.length - 1].push({ name, more, f, x: NX + at, mx: NX + at + nw + 16 });
-        at += w + 24;
+        const more = times > 1 ? times + ' 次' : ''; const size = fitted((s) => sans(s, 700), name, 62, R - NX - (more ? 110 : 0)); const nw = c.measureText(name).width; sans(44, 500);
+        const w = nw + (more ? 14 + c.measureText(more).width : 0);
+        if (at && at + w > R - NX) { rows.push([]); at = 0; }
+        rows[rows.length - 1].push({ name, more, size, x: NX + at, mx: NX + at + nw + 14 }); at += w + GAP;
       }
-      return { award, rows, h: rows.length * LINE + 28 };
+      return { award, rows, h: rows.length * LINE + 20 };
     });
-    const PRIZE = cards.length ? 132 + cards.reduce((n, k) => n + k.h + GAP, 0) - GAP : 0;
-    const H = HEAD + CH + TH + r.ranks.length * ROW + PRIZE + 44;
-    canvas.width = W; canvas.height = H;
+    const pad = 8, tableY = top + pad + TH, endTable = tableY + r.ranks.length * ROW, PH = cards.length ? 160 + cards.reduce((n, k) => n + k.h, 0) : 0;
+    canvas.height = endTable + PH + 56;
 
-    c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
-    c.textBaseline = 'middle'; c.textAlign = 'center';
-    c.fillStyle = '#0b4a2f'; c.fillRect(0, 0, W, HEAD + CH - 20);
-    c.fillStyle = '#fff';
-    fit(team, 50, 500, W - PAD * 2); c.fillText(team, W / 2, 72);
-    font(84, 700); c.fillText(window.GolfLogic.dateText(r) + '成績', W / 2, 168);
-
-    c.fillStyle = '#fff'; c.beginPath();
-    if (c.roundRect) c.roundRect(PAD, HEAD, W - PAD * 2, CH - 56, 28); else c.rect(PAD, HEAD, W - PAD * 2, CH - 56);
-    c.fill();
-    c.fillStyle = '#0b4a2f'; font(48, 700); c.fillText('總桿冠軍', W / 2, HEAD + 50);
-    const champ = r.champion ? nameOf(r.champion.id) + '　' + r.champion.g + ' 桿' : '從缺';
-    fit(champ, 86, 700, W - PAD * 2 - 40); c.fillText(champ, W / 2, HEAD + 134);
-    if (r.champion) { // 差點、淨桿、積分平均排成三欄
-      font(58, 700);
-      ['差點 ' + r.champion.h, '淨桿 ' + (r.champion.g - r.champion.h), '積分 ' + pointsOf(r.champion.id)].forEach((t, i) => c.fillText(t, W / 2 + (i - 1) * 290, HEAD + 222));
+    c.fillStyle = PAPER; c.fillRect(0, 0, W, canvas.height); c.textBaseline = 'alphabetic';
+    const mid = W / 2;
+    c.fillStyle = BANDC; c.fillRect(0, BAND, W, top - BAND);
+    line(0, BAND, W, GOLD, 3); line(0, top - 3, W, GOLD, 3);
+    c.fillStyle = GREEN; fitted(serif, team, 46, R - L - 80); spaced(team, mid, 76, 5, 'center');
+    serif(78); spaced(date, mid, 166, 2, 'center');
+    serif(56); spaced('總桿冠軍', mid, labelY, 14, 'center');
+    { // 名字和桿數
+      let x = mid - champW(big) / 2; serif(big); spaced(champ, x, nameY, 6);
+      if (has) { x += width(champ, 6) + gap; const k = Math.round(big * 1.1); c.textAlign = 'left'; serif(k); c.fillText(strokes, x, nameY); x += c.measureText(strokes).width + 16; serif(big); c.fillText('桿', x, nameY); }
     }
-    c.fillStyle = '#222'; font(38, 500);
-    skipLines.forEach((t, i) => c.fillText(t, W / 2, HEAD + 292 + i * 52));
+    if (has) {
+      c.textAlign = 'center';
+      [['差點', r.champion.h], ['淨桿', r.champion.g - r.champion.h], ['積分', pointsOf(r.champion.id)]].forEach(([t, n], i) => { c.fillStyle = i === 1 ? RED : INK; sans(56, i === 1 ? 700 : 500); c.fillText(t + ' ' + n, mid + (i - 1) * 300, statsY); });
+      for (const k of [-1, 1]) line(mid + k * 150 - 1, statsY - 44, mid + k * 150 + 1, GOLD, 50);
+    }
+    c.fillStyle = INK; sans(42); c.textAlign = 'center'; skipLines.forEach((t, i) => c.fillText(t, mid, skipY + i * 56));
 
-    // 名次 姓名 總桿 差點 淨桿 積分 獎項
-    const x = [PAD + 44, PAD + 98, 412, 530, 652, 784, 950];
-    let y = HEAD + CH;
-    c.fillStyle = '#222'; font(42, 700);
-    ['名次', '姓名', '總桿', '差點', '淨桿', '積分', '獎項'].forEach((t, i) => { c.textAlign = i === 1 ? 'left' : 'center'; c.fillText(t, x[i], y + TH / 2); });
-    y += TH;
-    c.fillRect(PAD, y - 3, W - PAD * 2, 4);
+    // 表格：數字靠右對齊
+    const X = { rank: 104, name: 148, g: 452, h: 576, net: 713, pts: 837 };
+    c.fillStyle = INK; sans(42, 500); const hy = top + pad + 58;
+    c.textAlign = 'right'; c.fillText('總桿', X.g, hy); c.fillText('差點', X.h, hy); c.fillText('積分', X.pts, hy); c.fillText('獎項', R, hy);
+    c.textAlign = 'left'; c.fillText('名次', L - 2, hy); c.fillText('姓名', X.name, hy);
+    c.fillStyle = RED; c.textAlign = 'right'; sans(46, 700); c.fillText('淨桿', X.net, hy);
+    line(L, tableY, R, GOLD, 3);
     r.ranks.forEach((p, i) => {
-      const m = y + ROW / 2;
-      if (i % 2) { c.fillStyle = '#eef5f0'; c.fillRect(PAD, y + 1, W - PAD * 2, ROW - 1); }
-      c.fillStyle = '#111'; c.textAlign = 'center';
-      font(50, 500); c.fillText(p.rank, x[0], m); c.fillText(p.g, x[2], m); c.fillText(p.h, x[3], m);
-      c.fillText(pointsOf(p.id), x[5], m);
-      font(58, 700); c.fillText(p.net, x[4], m);
-      c.textAlign = 'left'; fit(nameOf(p.id), 60, 700, 214); c.fillText(nameOf(p.id), x[1], m);
-      c.textAlign = 'center'; c.fillStyle = '#07542f'; fit(p.award, 48, 700, 184); c.fillText(p.award, x[6], m);
-      c.fillStyle = '#b9c4bd'; c.fillRect(PAD, y + ROW - 1, W - PAD * 2, 2);
-      y += ROW;
+      const b = tableY + i * ROW + 62;
+      c.fillStyle = INK; c.textAlign = 'right'; sans(50, 500); c.fillText(p.rank, X.rank, b); c.fillText(p.g, X.g, b); c.fillText(p.h, X.h, b); c.fillText(pointsOf(p.id), X.pts, b);
+      c.fillStyle = RED; sans(60, 700); c.fillText(p.net, X.net, b + 2); c.fillStyle = INK;
+      c.textAlign = 'left'; sans(50, 500); const gw = c.measureText(String(p.g)).width; fitted((s) => sans(s, 700), nameOf(p.id), 60, X.g - gw - 24 - X.name); c.fillText(nameOf(p.id), X.name, b + 5);
+      if (p.award) { c.fillStyle = GREEN; c.textAlign = 'right'; sans(/[a-z]/.test(p.award) ? 44 : 48, 700); c.fillText(p.award, R, b + 2); }
+      if (i < r.ranks.length - 1) line(L, tableY + (i + 1) * ROW, R, RULE, 2);
     });
+    line(L, endTable, R, GOLD, 3);
+
     if (cards.length) {
-      const box = (bx, by, w, h, corners) => { c.beginPath(); if (c.roundRect) c.roundRect(bx, by, w, h, corners); else c.rect(bx, by, w, h); c.fill(); };
-      c.fillStyle = '#0b4a2f'; c.textAlign = 'center'; font(60, 700); c.fillText('特別獎', W / 2, y + 80);
-      y += 132;
-      for (const k of cards) {
-        c.fillStyle = '#dcefe3'; box(PAD, y, W - PAD * 2, k.h, 20);
-        c.fillStyle = '#0b4a2f'; box(PAD, y, LABEL, k.h, [20, 0, 0, 20]);
-        c.fillStyle = '#fff'; c.textAlign = 'center'; font(60, 700); c.fillText(k.award, PAD + LABEL / 2, y + k.h / 2);
-        c.fillStyle = '#111'; c.textAlign = 'left';
-        k.rows.forEach((row, i) => row.forEach((p) => {
-          const m = y + 14 + LINE * i + LINE / 2;
-          c.font = p.f; c.fillText(p.name, p.x, m);
-          if (p.more) { font(46, 700); c.fillText(p.more, p.mx, m + 4); }
-        }));
-        y += k.h + GAP;
-      }
+      let q = endTable + 104; c.fillStyle = GREEN; serif(60);
+      spaced('特別獎', L, q, 12);
+      q += 32; line(L, q, R, GOLD, 3);
+      cards.forEach((k, n) => {
+        c.fillStyle = GREEN; c.textAlign = 'left'; sans(54, 700); c.fillText(k.award, L, q + 74);
+        k.rows.forEach((row, i) => row.forEach((p) => { c.fillStyle = INK; sans(p.size, 700); c.fillText(p.name, p.x, q + 74 + i * LINE); if (p.more) { sans(44, 500); c.fillText(p.more, p.mx, q + 74 + i * LINE); } }));
+        q += k.h; line(L, q, R, n < cards.length - 1 ? RULE : GOLD, n < cards.length - 1 ? 2 : 3);
+      });
     }
     return canvas;
   };

@@ -50,9 +50,16 @@
   function resultList(r) {
     const why = r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : '';
     const champ = `<div class="champ">總桿冠軍<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>${r.champion ? `${r.champion.g} 桿<div class="more"><span>差點 ${r.champion.h}</span><span>淨桿 ${r.champion.g - r.champion.h}</span></div>` : ''}${why}</div>`;
-    const rows = r.ranks.map((x) => `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net">${x.net}</span></div>`).join('');
-    const list = r.ranks.length ? `<div class="head"><span>名次</span><span>淨桿</span></div>${rows}` : '';
+    const rows = r.ranks.map((x) => `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net red">${x.net}</span></div>`).join('');
+    const list = r.ranks.length ? `<div class="head"><span>名次</span><span class="red">淨桿</span></div>${rows}` : '';
     return { champ, list };
+  }
+
+  // 成績頁上面的總桿冠軍。名字和桿數同一行，名字長就縮小，再長就把桿數放下一行（--n 是名字大約幾個字寬）
+  function champBand(r) {
+    const k = r.champion, name = k ? nameOf(k.id) : '從缺';
+    const wide = [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.65 : 1.05), 0);
+    return `<div class="band"><div class="cap">總桿冠軍</div><div class="nm" style="--n:${wide.toFixed(2)}"><span>${esc(name)}</span>${k ? ` <span class="st"><i>${k.g}</i> 桿</span>` : ''}</div>${k ? `<div class="sub"><span>差點 ${k.h}</span><span class="net2">淨桿 ${k.g - k.h}</span></div>` : ''}${r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : ''}</div>`;
   }
 
   function pad({ title, sub, value, old, code, msg, left, right, ok }) {
@@ -70,9 +77,9 @@
       const id = all.byId[ui.month] ? ui.month : all.order[all.order.length - 1];
       const enter = `<div class="foot">${btn('enter', '輸入成績')}</div>`;
       if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1></div>${enter}`;
-      const r = all.byId[id], i = all.order.indexOf(id), { champ, list } = resultList(r);
+      const r = all.byId[id], i = all.order.indexOf(id), { list } = resultList(r);
       const prizes = prizesOf(r);
-      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${champ}</div>
+      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1></div>${champBand(r)}
         ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
         <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
         ${all.order.length > 1 ? `<div class="two" style="margin-top:12px">
@@ -193,9 +200,9 @@
       const r = L.computeAll(S.months).byId[ui.id];
       if (!r) return back() + '<p>這個月還沒公布</p>';
       return `<h1>${ui.just ? '公布好了' : L.dateText(r) + '成績圖片'}</h1><p>${ui.just ? '大家現在就看得到。也可以把圖片傳到群組：' : '可以傳到群組'}</p>
-        ${btn('share', '傳到群組', 'go')}
+        ${shot && shot.id === ui.id ? btn('share', '傳到群組', 'go') : btn('', '圖片準備中…', 'go', 'disabled')}
         <p class="msg" role="status">${esc(ui.msg)}</p>
-        ${shot && shot.id === ui.id ? `<img class="shot" src="${shot.url}" alt="${L.dateText(r)}成績圖片">` : '<p class="wait">圖片準備中…</p>'}
+        ${shot && shot.id === ui.id ? `<img class="shot" src="${shot.url}" alt="${L.dateText(r)}成績圖片">` : '<div class="shot blank"></div>'}
         ${btn('home', '回成績頁')}`;
     },
 
@@ -238,11 +245,13 @@
     },
   };
 
+  const plain = new Set(['login']); // 輸入的畫面維持白底
   const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'year', 'ask']);
 
   const PROBLEM = { nokey: '請用球隊群組裡的完整網址打開，才看得到成績。', key: '這個網址已經不能用了。請到球隊群組找新的網址。' };
 
   function render() {
+    document.body.classList.toggle('look', !S.loaded || !!S.problem || !(admin.has(ui.at) || plain.has(ui.at)));
     if (S.problem) { app.innerHTML = `<div class="top"><h1>球隊成績</h1></div><p class="wait">${PROBLEM[S.problem]}</p>`; return; }
     if (!S.loaded) {
       app.innerHTML = `<p class="wait">${S.trouble ? '成績還讀不到，請看一下網路。' : '讀取成績中…'}</p>${S.trouble ? btn('retry', '再試一次', 'go') : ''}`;
@@ -275,12 +284,19 @@
   const stay = (change) => { Object.assign(ui, change); render(); };
 
   /* ---------- 圖片 ---------- */
-  function makeShot() {
-    const id = ui.id, r = L.computeAll(S.months).byId[id];
-    if (!r) return;
+  let making = ''; // 正在做哪個月的圖片
+  async function makeShot() {
+    const id = ui.id, first = L.computeAll(S.months).byId[id];
+    if (!first) return;
     shot = null;
+    if (making === id) return;
+    making = id;
+    const ready = await window.loadGolfFonts(first, nameOf, team(), prizesOf(first));
+    if (making === id) making = '';
+    const r = L.computeAll(S.months).byId[id];
+    if (!r || ui.at !== 'photo' || ui.id !== id) return; // 等字體的時候已經離開了
     const points = Object.fromEntries(L.standings(L.computeAll(S.months), r.year, id).map((x) => [x.id, x.points]));
-    const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), prizesOf(r));
+    const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), prizesOf(r), ready);
     const url = canvas.toDataURL('image/png');
     const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
     shot = { id, url, blob: new Blob([bytes], { type: 'image/png' }), name: `${L.dateText(r).replace(/ /g, '')}成績.png` };
@@ -522,5 +538,6 @@
     if (ui.at === 'view' || busy) return;
     goBack();
   });
+  window.golfSheet('serif').catch(() => {}); // 冠軍的名字用的字體；載不到就用手機的
   store.start((s) => { if (s.notice && !S.notice) ui.msg = ''; S = s; render(); if (ui.at === 'photo' && !shot && S.loaded) makeShot(); });
 }

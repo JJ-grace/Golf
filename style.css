@@ -38,7 +38,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offse
 .row .who b{display:block;font-size:27px;line-height:1.25}
 .row .who span{font-size:18px;white-space:nowrap}
 .row .who i{font-style:normal;margin-left:16px}
-.row .net{width:40px;text-align:right;font-size:31px;font-weight:700}
+.row .net{flex:none;min-width:40px;text-align:right;font-size:31px;font-weight:700}
 .cut{font-size:24px;white-space:nowrap}
 .cut b{font-size:31px}
 .tag{background:var(--soft);color:#053d22;border-radius:8px;padding:4px 9px;font-weight:700;white-space:nowrap}
@@ -92,7 +92,36 @@ input{width:100%;min-height:64px;font-size:28px;padding:8px 14px;border:2px soli
 @media(max-width:350px){
 main{padding-inline:12px}.big{font-size:46px}.big.code{font-size:34px}.top{margin-inline:-12px}.bar{margin-inline:-12px;padding-inline:12px}
 .two{gap:8px}.tile{padding-inline:8px;font-size:23px;white-space:nowrap}.tile.on i{font-size:23px}.tile i,.tile.on i.t{font-size:17px}
-.row{gap:6px}.row .k{width:28px}.row .who b{font-size:25px}.row .who span{font-size:17px}.row .who i{margin-left:8px}.row .net{width:36px;font-size:28px}.tag{font-size:18px;padding-inline:6px}
+.row{gap:6px}.row .k{width:28px}.row .who b{font-size:25px}.row .who span{font-size:17px}.row .who i{margin-left:8px}.row .net{min-width:36px;font-size:28px}.tag{font-size:18px;padding-inline:6px}
 }
 
 .address{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;border:2px solid #555;border-radius:12px;padding:12px;margin:14px 0}
+
+/* 看成績的畫面（成績、圖片、整年冠軍、積分）：米白底、深綠字、淡金線。輸入的畫面維持白底 */
+.look{--ink:#1b2620;--green:#14382a;--gold:#a98a4e;--rule:#d3c9ad;--net:#9c2718;background:#f7f2e6}
+html:has(.look){background:#f7f2e6}
+.look h1,.look .top .team,.look .cap,.look .nm,.look .special,.look .cal{font-family:"Golf Serif","Songti TC","Noto Serif CJK TC",serif;font-weight:700;color:var(--green)}
+.look .top{background:none;box-shadow:none;clip-path:none;padding:16px 16px 14px}
+.look .top .team{font-size:21px;letter-spacing:.08em}.look .top h1{font-size:34px}
+.band{position:relative;isolation:isolate;padding:16px 0 18px;text-align:center;color:var(--ink)}
+.band:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:100vw;margin-left:-50vw;background:#e7dbb8;border:solid var(--gold);border-width:1.5px 0}
+.cap{font-size:26px;letter-spacing:.24em;margin-right:-.24em;line-height:1.35}
+.nm{--w:calc(min(100vw,560px) - 36px);font-size:min(44px,max(calc(var(--w)/(var(--n) + 3.5)),min(27px,calc(var(--w)/var(--n)))));line-height:1.35}
+.nm span{display:inline-block;letter-spacing:.05em}.nm .st{margin-left:.35em;letter-spacing:0;white-space:nowrap}.nm i{font-style:normal;font-size:1.1em}
+.sub{display:flex;justify-content:center;margin-top:4px;font-size:25px;font-weight:500}.sub span{padding:0 20px;line-height:1.15}.sub span+span{border-left:1.5px solid var(--gold)}
+.sub .net2{color:var(--net);font-weight:700}
+.band .why{font-size:18px;line-height:1.45;margin-top:10px}
+.look .head{border-bottom:2px solid var(--gold);font-weight:500;padding-top:16px}
+.look .row{border-bottom-color:var(--rule)}
+.look .row .k{font-weight:500}
+.look .net{color:var(--green)}.look .net.red,.look .head .red{color:var(--net);font-weight:700}
+.look .tag{background:none;color:var(--green);padding:0;font-size:22px}
+.look .special{text-align:left;letter-spacing:.14em;font-size:29px;margin:32px 0 0;padding-bottom:8px;border-bottom:2px solid var(--gold)}
+.look .prize{background:none;border-radius:0;overflow:visible;margin:0;border-bottom:1.5px solid var(--rule);gap:20px;padding:8px 0}
+.look .prize>b{background:none;color:var(--green);padding:0;align-items:flex-start;line-height:38px}.look .prize>div{padding:0;gap:0 18px}.look .prize span{min-width:0;white-space:normal;overflow-wrap:anywhere}.look .prize i{white-space:nowrap}
+.look .btn{background:transparent;border-color:var(--green);color:var(--green);border-radius:8px}
+.look .go{background:var(--green);color:#f7f2e6}.look .btn:active{background:#e7dbb8}.look .go:active{background:#0b2219}
+.look .btn[disabled]{border-color:#c9c1aa;color:#5f6257;background:#efe9d9}
+.look .foot{border-top-color:var(--rule)}
+.look .shot{border:1.5px solid var(--gold);border-radius:0}.shot.blank{aspect-ratio:1080/2000;background:#efe9d9}
+@media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:23px}.look .prize{gap:14px}}

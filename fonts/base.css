@@ -1,0 +1,4 @@
+/* Noto Serif TC、Noto Sans TC（少數字用 JP），SIL OFL 1.1，見 OFL.txt。由 build-fonts.py 產生 */
+@font-face{font-family:'Golf Serif';font-weight:700;font-display:swap;src:url(base-serif-700.woff2) format('woff2');unicode-range:U+20,U+30-39,U+516C,U+51A0,U+5206,U+5225,U+592B,U+5E03,U+5E74,U+5EA6,U+5F9E,U+6210,U+6708-6709,U+687F,U+6C92,U+723E,U+7279,U+734E,U+7403,U+7A4D,U+7E3D-7E3E,U+7F3A,U+8ECD,U+9084,U+968A,U+9AD8}
+@font-face{font-family:'Golf Sans';font-weight:500;font-display:swap;src:url(base-sans-500.woff2) format('woff2');unicode-range:U+20-7E,U+4E86,U+4ECA,U+5206,U+540D,U+59D3,U+5DEE,U+5E74,U+62FF,U+6392,U+6539,U+687F,U+6B21,U+6DE8,U+734E,U+7A4D,U+7E3D,U+904E,U+9805,U+9EDE,U+FF0C}
+@font-face{font-family:'Golf Sans';font-weight:700;font-display:swap;src:url(base-sans-700.woff2) format('woff2');unicode-range:U+20-7E,U+4E9E,U+51A0,U+535A,U+5B63,U+687F,U+6B21,U+6BBF,U+6D1E,U+6DE8,U+734E,U+8001,U+8482,U+8DF3,U+8ECD,U+8FD1,U+9DF9}
