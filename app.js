@@ -37,6 +37,8 @@
 
   /* ---------- 小零件 ---------- */
   const btn = (act, text, cls, extra) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''}>${esc(text)}</button>`;
+  // 把一個年度的 12 個月分成兩段，每段標上是哪一年
+  const byYear = (y, draw) => [y + L.AD, y + L.AD + 1].map((cal) => `<h2 class="cal">${cal} 年</h2>` + draw(L.SEASON.filter((m) => L.yearOf({ year: y, month: m }) === cal))).join('');
   const back = (text) => btn('back', text || '回上一頁', 'back');
   const saveText = () => ({ saving: '存檔中…', slow: '網路比較慢，還在存…', failed: '' }[S.saving] ?? '都存好了');
   const failNote = () => (S.saving === 'failed' ? `<div class="note"><p class="bad">還沒存到，先不要關掉。</p>${btn('retry', '再存一次')}</div>` : '');
@@ -49,9 +51,9 @@
     return { champ, list };
   }
 
-  function pad({ title, sub, value, old, msg, left, right, ok }) {
+  function pad({ title, sub, value, old, code, msg, left, right, ok }) {
     const key = (n) => `<button data-act="key" data-n="${n}">${n}</button>`;
-    return `<div class="ask"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="big ${old ? 'old' : ''}" aria-live="polite">${esc(value)}</div></div>
+    return `<div class="ask"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="big ${old ? 'old' : ''} ${code ? 'code' : ''}" aria-live="polite">${esc(value)}</div></div>
       <p class="msg bad" role="alert">${esc(msg)}</p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="w" data-act="clear">${left || '清掉'}</button>${key(0)}${right || '<span></span>'}</div>
       ${btn('ok', ok || '確定', 'go')}`;
@@ -66,7 +68,7 @@
       if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1></div>${enter}`;
       const r = all.byId[id], i = all.order.indexOf(id), { champ, list } = resultList(r);
       const hand = handText(r);
-      return `<div class="top"><div class="team">${esc(team())}　${r.year} 年度</div><h1>${r.month} 月成績</h1>${champ}</div>
+      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${champ}</div>
         ${list}${hand.map((t) => `<p class="hand">${esc(t)}</p>`).join('')}
         <div class="two" style="margin-top:24px">
           ${i > 0 ? btn('month', '看上個月', '', `data-id="${all.order[i - 1]}"`) : btn('', '沒有更早的', '', 'disabled')}
@@ -78,42 +80,43 @@
     champs() {
       const all = L.computeAll(S.months);
       const y = ui.year;
-      return `${back()}<h1>${y} 年度總桿冠軍</h1><p>一個人一年只能拿一次</p>` + L.SEASON.map((m) => {
+      return `${back()}<h1>${y + L.AD} 年度總桿冠軍</h1><p>6 月到隔年 5 月，一個人只能拿一次</p>` + byYear(y, (list) => list.map((m) => {
         const r = all.byId[L.monthId(y, m)];
         return `<div class="row"><span class="k" style="width:70px;text-align:left">${m} 月</span><div class="who">${r ? `<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>` : '還沒公布'}</div>${r && r.champion ? `<span class="net" style="width:auto">${r.champion.g} 桿</span>` : ''}</div>`;
-      }).join('');
+      }).join(''));
     },
 
     points() {
       const all = L.computeAll(S.months), list = L.standings(all, ui.year);
       const last = all.order.filter((id) => all.byId[id].year === ui.year).pop();
-      return `${back()}<h1>${ui.year} 年度積分</h1><p>算到 ${all.byId[last].month} 月</p>
+      return `${back()}<h1>${ui.year + L.AD} 年度積分</h1><p>算到 ${L.dateText(all.byId[last])}</p>
         <div class="head"><span>名次</span><span>積分</span></div>` + list.map((x) => `<div class="row"><span class="k">${x.place}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>打了 ${x.times} 次</span></div><span class="net" style="width:auto">${x.points}</span></div>`).join('');
     },
 
     login() {
-      return back() + pad({ title: '管理碼', sub: '6 個數字', value: ui.buf || '', msg: ui.msg, ok: busy ? '確認中…' : '' });
+      return back() + pad({ title: '管理碼', sub: '6 個數字', value: ui.buf || '', code: true, msg: ui.msg, ok: busy ? '確認中…' : '' });
     },
 
     months() {
       const ids = L.SEASON.map((m) => L.monthId(year(), m));
       // 粗框提示接下來該填的月份：最後公布的下一個月；都還沒公布就用今天的月份
       const last = ids.reduce((k, id, i) => (getMonth(id).published ? i : k), -1);
-      const now = new Date(), nowId = L.monthId(now.getFullYear() - 1911 - (now.getMonth() < 5 ? 1 : 0), now.getMonth() + 1);
+      const now = new Date(), nowId = L.monthId(now.getFullYear() - L.AD - (now.getMonth() < 5 ? 1 : 0), now.getMonth() + 1);
       const next = last >= 0 ? ids[last + 1] : ids.includes(nowId) ? nowId : ids[0];
-      return `${back('回成績頁')}<h1>要輸入哪個月？</h1><p>${year()} 年度</p>${failNote()}
-        <div class="two" style="margin-top:12px">${ids.map((id) => {
+      return `${back('回成績頁')}<h1>要輸入哪個月？</h1>${failNote()}
+        ${byYear(year(), (list) => `<div class="two">${list.map((mm) => {
+          const id = L.monthId(year(), mm);
           const m = getMonth(id), n = people(m);
           const st = m.published ? (dirty(m) ? '改過，還沒公布' : '已公布') : n ? `已輸入 ${n} 人` : '還沒輸入';
           return `<button class="tile month ${id === next ? 'next' : ''}" data-act="open" data-id="${id}">${m.month} 月<i>${st}</i></button>`;
-        }).join('')}</div>
+        }).join('')}</div>`)}
         <div class="foot">${btn('manage', '名單、網址和管理碼')}</div>`;
     },
 
     entry() {
       const m = getMonth(ui.id), n = people(m);
       const list = roster().filter((p) => p.active !== false || m.entries[p.id]);
-      return `${back()}<h1>${m.month} 月誰有來？</h1><p>點名字，再打桿數</p>
+      return `${back()}<h1>${L.dateText(m)}誰有來？</h1><p>點名字，再打桿數</p>
         ${m.published ? '<div class="note">這個月公布過了。改完要再公布一次，大家才會看到。</div>' : ''}
         <div class="two" style="margin-top:12px">${list.map((p) => {
           const e = m.entries[p.id];
@@ -159,9 +162,9 @@
         ${played && cuts.length && !same ? '<p>後面的月份已經用過的差點不會改</p>' : ''}`;
       const warn = later.length ? `<div class="note"><b>後面的月份也會跟著變：</b>${later.map((x) => {
         const a = x.before && nameOf(x.before.id), b = x.after && nameOf(x.after.id);
-        return `<p>${x.month} 月：${a === b ? '名次會變' : `總桿冠軍從 ${esc(a || '從缺')} 變成 ${esc(b || '從缺')}`}</p>`;
+        return `<p>${L.dateText(x)}：${a === b ? '名次會變' : `總桿冠軍從 ${esc(a || '從缺')} 變成 ${esc(b || '從缺')}`}</p>`;
       }).join('')}<p>積分也會重算</p></div>` : '';
-      return `${back('回去改成績')}<h1>${same ? m.month + ' 月已經公布' : '先檢查，再公布'}</h1><p>${same ? '大家現在看到的就是這樣' : '這些現在只有你看得到'}</p>${failNote()}
+      return `${back('回去改成績')}<h1>${same ? L.dateText(m) + '已經公布' : '先檢查，再公布'}</h1><p>${same ? '大家現在看到的就是這樣' : '這些現在只有你看得到'}</p>${failNote()}
         ${ties}
         ${blocked ? '' : `<div class="champ" style="background:var(--soft);text-align:center;padding:2px">${champ.replace('class="champ"', 'class="champ" style="margin:0;background:none"')}</div>${list}${hcps}`}
         <h2>其他獎項</h2><p>有人拿才選</p>
@@ -184,10 +187,10 @@
     photo() {
       const r = L.computeAll(S.months).byId[ui.id];
       if (!r) return back() + '<p>這個月還沒公布</p>';
-      return `<h1>${ui.just ? '公布好了' : r.month + ' 月成績圖片'}</h1><p>${ui.just ? '大家現在就看得到。也可以把圖片傳到群組：' : '可以傳到群組'}</p>
+      return `<h1>${ui.just ? '公布好了' : L.dateText(r) + '成績圖片'}</h1><p>${ui.just ? '大家現在就看得到。也可以把圖片傳到群組：' : '可以傳到群組'}</p>
         ${btn('share', '傳到群組', 'go')}
         <p class="msg" role="status">${esc(ui.msg)}</p>
-        ${shot && shot.id === ui.id ? `<img class="shot" src="${shot.url}" alt="${r.year} 年度 ${r.month} 月成績圖片">` : '<p class="wait">圖片準備中…</p>'}
+        ${shot && shot.id === ui.id ? `<img class="shot" src="${shot.url}" alt="${L.dateText(r)}成績圖片">` : '<p class="wait">圖片準備中…</p>'}
         ${btn('home', '回成績頁')}`;
     },
 
@@ -211,7 +214,7 @@
     },
 
     code() {
-      return back() + pad({ title: ui.first ? '再打一次' : '新的管理碼', sub: ui.first ? '確認沒有打錯' : '6 個數字', value: ui.buf || '', msg: ui.msg, ok: busy ? '換管理碼中…' : '' });
+      return back() + pad({ title: ui.first ? '再打一次' : '新的管理碼', sub: ui.first ? '確認沒有打錯' : '6 個數字', value: ui.buf || '', code: true, msg: ui.msg, ok: busy ? '換管理碼中…' : '' });
     },
 
     address() {
@@ -222,7 +225,7 @@
     },
 
     year() {
-      return back() + pad({ title: '哪個年度？', sub: '6 月到隔年 5 月', value: ui.buf ?? year(), old: ui.buf == null, msg: ui.msg });
+      return back() + pad({ title: '哪一年？', sub: '從 6 月算起', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
     },
 
     ask() {
@@ -275,7 +278,7 @@
     const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), handText(r));
     const url = canvas.toDataURL('image/png');
     const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
-    shot = { id, url, blob: new Blob([bytes], { type: 'image/png' }), name: `${r.year}年度${r.month}月成績.png` };
+    shot = { id, url, blob: new Blob([bytes], { type: 'image/png' }), name: `${L.dateText(r).replace(/ /g, '')}成績.png` };
     render();
   }
 
@@ -337,7 +340,7 @@
     key(d) {
       if (ui.at === 'pad' && ui.mode === 'hcp') return stay({ hbuf: digits(ui.hbuf, d.n, 2), msg: '' });
       if (ui.at === 'login' || ui.at === 'code') return stay({ buf: ((ui.buf || '') + d.n).slice(0, 6), msg: '' });
-      stay({ buf: digits(ui.buf, d.n, 3), msg: '' });
+      stay({ buf: digits(ui.buf, d.n, ui.at === 'year' ? 4 : 3), msg: '' });
     },
     clear: () => stay(ui.mode === 'hcp' ? { hbuf: '', msg: '' } : { buf: '', msg: '' }),
     hcp: () => stay({ mode: 'hcp', hbuf: null, msg: '' }),
@@ -355,8 +358,8 @@
         return ask(store.changeCode(ui.buf), 'code', () => goBack());
       }
       if (ui.at === 'year') {
-        const y = Number(ui.buf ?? year());
-        if (y < 100 || y > 199) return stay({ msg: '請打 3 個數字，例如 115' });
+        const y = ui.buf == null ? year() : Number(ui.buf) - L.AD;
+        if (y < 100 || y > 199) return stay({ msg: '請打 4 個數字，例如 2026' });
         store.saveSettings({ ...S.settings, year: y });
         return go({ at: 'months', prev: { at: 'view' } });
       }
@@ -389,7 +392,7 @@
       const m = getMonth(ui.id);
       if (people(m)) { ui.msg = ''; return push({ at: 'check', id: ui.id }); }
       if (!m.published) return stay({ msg: '還沒有輸入任何人' });
-      push({ at: 'ask', what: 'unpublish', id: ui.id, title: `收回 ${m.month} 月成績？`, text: '這個月已經沒有人。收回後，大家就看不到這個月了，積分和差點也會換回來。' + (L.laterChanges(S.months, { id: m.id, data: draftOf(m) }).length ? '後面月份的總桿冠軍或名次也會跟著變。' : ''), yes: '收回', no: '不要' });
+      push({ at: 'ask', what: 'unpublish', id: ui.id, title: `收回 ${L.dateText(m)}成績？`, text: '這個月已經沒有人。收回後，大家就看不到這個月了，積分和差點也會換回來。' + (L.laterChanges(S.months, { id: m.id, data: draftOf(m) }).length ? '後面月份的總桿冠軍或名次也會跟著變。' : ''), yes: '收回', no: '不要' });
     },
     yes() {
       if (ui.what === 'unpublish') {

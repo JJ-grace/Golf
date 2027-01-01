@@ -19,6 +19,10 @@
   const seasonIndex = (month) => SEASON.indexOf(Number(month));
   const monthId = (year, month) => year + '-' + String(month).padStart(2, '0');
   const orderOf = (m) => Number(m.year) * 12 + seasonIndex(m.month);
+  // 存的是民國年度（115），畫面上都寫西元的實際年月：115 年度的 1 月是 2027 年 1 月。
+  const AD = 1911;
+  const yearOf = (m) => Number(m.year) + AD + (Number(m.month) < SEASON[0] ? 1 : 0);
+  const dateText = (m) => yearOf(m) + ' 年 ' + Number(m.month) + ' 月';
   const tieKey = (g, h) => g + '-' + h;
 
   // 下次的差點。rank 0：總桿冠軍或 BB，不照名次扣，只看低於 72 桿的部分。
@@ -156,7 +160,7 @@
     const then = computeAll(months, draft);
     return then.order
       .filter((id) => id !== draft.id && now.byId[id] && face(now.byId[id]) !== face(then.byId[id]))
-      .map((id) => ({ id, month: then.byId[id].month, before: now.byId[id].champion, after: then.byId[id].champion }));
+      .map((id) => ({ id, month: then.byId[id].month, year: then.byId[id].year, before: now.byId[id].champion, after: then.byId[id].champion }));
   }
 
   const clean = (d) => {
@@ -173,6 +177,6 @@
   };
   const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
-  root.GolfLogic = { HAND, SEASON, seasonIndex, monthId, orderOf, tieKey, nextHandicap, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
+  root.GolfLogic = { HAND, SEASON, AD, seasonIndex, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
   if (typeof module !== 'undefined') module.exports = root.GolfLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

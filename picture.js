@@ -37,7 +37,7 @@
     c.fillStyle = '#0b4a2f'; c.fillRect(0, 0, W, HEAD + CH - 20);
     c.fillStyle = '#fff';
     fit(team, 50, 500, W - PAD * 2); c.fillText(team, W / 2, 72);
-    font(84, 700); c.fillText(r.year + ' 年度 ' + r.month + ' 月成績', W / 2, 168);
+    font(84, 700); c.fillText(window.GolfLogic.dateText(r) + '成績', W / 2, 168);
 
     c.fillStyle = '#fff'; c.beginPath();
     if (c.roundRect) c.roundRect(PAD, HEAD, W - PAD * 2, CH - 56, 28); else c.rect(PAD, HEAD, W - PAD * 2, CH - 56);
