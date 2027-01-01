@@ -6,7 +6,7 @@
 
 - `index.html`、`style.css`、`app.js`：畫面，沒有建置步驟。改了檔案要把 `index.html` 裡的 `?v=` 加 1，手機才會馬上拿到新版。
 - `logic.js`：排名、獎項、積分、差點的規則，不碰畫面和存檔。
-- `picture.js`：公布後的成績圖片。
+- `picture.js`：公布後的成績圖片，下面的特別獎是近洞、老鷹、博蒂。
 - `store.js`：和資料庫說話。
 - `config.js`：資料庫位址和公開金鑰，兩個都是可以公開的值。
 - `db/001_golf.sql`：資料庫。自己的 schema `golf`，外面只能呼叫五個 `golf_*` 函式；`db/001_undo.sql` 是整個拿掉。

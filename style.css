@@ -41,7 +41,12 @@ button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offse
 .cut{font-size:24px;white-space:nowrap}
 .cut b{font-size:31px}
 .tag{background:var(--soft);color:#053d22;border-radius:8px;padding:4px 9px;font-weight:700;white-space:nowrap}
-.hand{padding:10px 0;border-bottom:1.5px solid #b9c4bd;font-size:22px}
+.special{text-align:center;color:var(--green);font-size:28px;margin:26px 0 10px}
+.prize{display:flex;border-radius:12px;overflow:hidden;background:var(--soft);margin-bottom:10px}
+.prize>b{flex:none;display:flex;align-items:center;padding:8px 12px;background:var(--green);color:#fff;font-size:25px}
+.prize>div{flex:1;display:flex;flex-wrap:wrap;gap:4px 14px;padding:10px 12px;align-items:center}
+.prize span{font-size:28px;font-weight:700;line-height:1.35;min-width:84px;white-space:nowrap}
+.prize i{font-style:normal;font-size:21px;margin-left:6px}
 .foot{margin-top:36px;padding-top:20px;border-top:3px solid #d5dcd7}
 .small{font-size:18px;text-align:center}
 

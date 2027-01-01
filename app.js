@@ -28,11 +28,15 @@
   const dirty = (m) => !!m.published && !L.sameData(m, m.published);
   const people = (m) => Object.keys(m.entries).length;
   const isAdmin = () => !!S.admin;
-  const handText = (r) => L.HAND.filter((h) => r.hand[h.key].length).map((h) => h.name + '：' + countNames(r.hand[h.key]));
+  // 有人拿的特別獎：[{ award, people: [[姓名, 次數], …] }]
+  const prizesOf = (r) => L.HAND.filter((h) => r.hand[h.key].length).map((h) => ({ award: h.name, people: countEach(r.hand[h.key]).map(([id, k]) => [nameOf(id), k]) }));
+  function countEach(ids) {
+    const n = new Map();
+    ids.forEach((id) => n.set(id, (n.get(id) || 0) + 1));
+    return [...n];
+  }
   function countNames(ids) {
-    const n = {};
-    ids.forEach((id) => { n[id] = (n[id] || 0) + 1; });
-    return Object.entries(n).map(([id, k]) => nameOf(id) + (k > 1 ? ' ' + k + ' 次' : '')).join('、');
+    return countEach(ids).map(([id, k]) => nameOf(id) + (k > 1 ? ' ' + k + ' 次' : '')).join('、');
   }
 
   /* ---------- 小零件 ---------- */
@@ -67,9 +71,9 @@
       const enter = `<div class="foot">${btn('enter', '輸入成績')}</div>`;
       if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1></div>${enter}`;
       const r = all.byId[id], i = all.order.indexOf(id), { champ, list } = resultList(r);
-      const hand = handText(r);
+      const prizes = prizesOf(r);
       return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${champ}</div>
-        ${list}${hand.map((t) => `<p class="hand">${esc(t)}</p>`).join('')}
+        ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
         <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
         ${all.order.length > 1 ? `<div class="two" style="margin-top:12px">
           ${i > 0 ? btn('month', '看上個月', '', `data-id="${all.order[i - 1]}"`) : btn('', '沒有更早的', '', 'disabled')}
@@ -276,7 +280,7 @@
     if (!r) return;
     shot = null;
     const points = Object.fromEntries(L.standings(L.computeAll(S.months), r.year, id).map((x) => [x.id, x.points]));
-    const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), handText(r));
+    const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), prizesOf(r));
     const url = canvas.toDataURL('image/png');
     const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
     shot = { id, url, blob: new Blob([bytes], { type: 'image/png' }), name: `${L.dateText(r).replace(/ /g, '')}成績.png` };
