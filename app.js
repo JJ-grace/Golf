@@ -70,10 +70,11 @@
       const hand = handText(r);
       return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${champ}</div>
         ${list}${hand.map((t) => `<p class="hand">${esc(t)}</p>`).join('')}
-        <div class="two" style="margin-top:24px">
+        <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
+        ${all.order.length > 1 ? `<div class="two" style="margin-top:12px">
           ${i > 0 ? btn('month', '看上個月', '', `data-id="${all.order[i - 1]}"`) : btn('', '沒有更早的', '', 'disabled')}
           ${i < all.order.length - 1 ? btn('month', '看下個月', '', `data-id="${all.order[i + 1]}"`) : btn('', '這是最新的', '', 'disabled')}
-        </div>
+        </div>` : ''}
         <div class="two" style="margin-top:12px">${btn('champs', '看整年冠軍')}${btn('points', '看積分')}</div>${enter}`;
     },
 
@@ -233,7 +234,7 @@
     },
   };
 
-  const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'photo', 'manage', 'player', 'code', 'address', 'year', 'ask']);
+  const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'year', 'ask']);
 
   const PROBLEM = { nokey: '請用球隊群組裡的完整網址打開，才看得到成績。', key: '這個網址已經不能用了。請到球隊群組找新的網址。' };
 
@@ -449,7 +450,7 @@
       release({ ...m, ...data }, data);
       go({ at: 'photo', id: m.id, just: true });
     },
-    photo: () => push({ at: 'photo', id: ui.id }),
+    photo: (d) => push({ at: 'photo', id: d.id || ui.id }),
     share,
 
     add() { ui.y = window.scrollY; push({ at: 'player', pid: null, name: '', hcp: '' }); },
