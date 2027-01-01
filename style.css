@@ -103,13 +103,13 @@ html:has(.look){background:#f7f2e6}
 .look h1,.look .top .team,.look .cap,.look .nm,.look .special,.look .cal{font-family:"Golf Serif","Songti TC","Noto Serif CJK TC",serif;font-weight:700;color:var(--green)}
 .look .top{background:none;box-shadow:none;clip-path:none;padding:16px 16px 14px}
 .look .top .team{font-size:21px;letter-spacing:.08em}.look .top h1{font-size:34px}
-.band{position:relative;isolation:isolate;padding:16px 0 18px;text-align:center;color:var(--ink)}
-.band:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:100vw;margin-left:-50vw;background:#e7dbb8;border:solid var(--gold);border-width:1.5px 0}
+.band{position:relative;isolation:isolate;padding:16px 0 18px;text-align:center;color:#f7f2e6}
+.band:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:100vw;margin-left:-50vw;background:var(--green) url(green.svg) right top/auto 100% no-repeat;border-top:1.5px solid var(--gold)}
+.look .cap{color:#dcc58f}.look .nm{color:#f7f2e6}
 .cap{font-size:26px;letter-spacing:.24em;margin-right:-.24em;line-height:1.35}
 .nm{--w:calc(min(100vw,560px) - 36px);font-size:min(44px,max(calc(var(--w)/(var(--n) + 3.5)),min(27px,calc(var(--w)/var(--n)))));line-height:1.35}
 .nm span{display:inline-block;letter-spacing:.05em}.nm .st{margin-left:.35em;letter-spacing:0;white-space:nowrap}.nm i{font-style:normal;font-size:1.1em}
 .sub{display:flex;justify-content:center;margin-top:4px;font-size:25px;font-weight:500}.sub span{padding:0 20px;line-height:1.15}.sub span+span{border-left:1.5px solid var(--gold)}
-.sub .net2{color:var(--net);font-weight:700}
 .band .why{font-size:18px;line-height:1.45;margin-top:10px}
 .look .head{border-bottom:2px solid var(--gold);font-weight:500;padding-top:16px}
 .look .row{border-bottom-color:var(--rule)}

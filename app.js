@@ -59,7 +59,7 @@
   function champBand(r) {
     const k = r.champion, name = k ? nameOf(k.id) : '從缺';
     const wide = [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.65 : 1.05), 0);
-    return `<div class="band"><div class="cap">總桿冠軍</div><div class="nm" style="--n:${wide.toFixed(2)}"><span>${esc(name)}</span>${k ? ` <span class="st"><i>${k.g}</i> 桿</span>` : ''}</div>${k ? `<div class="sub"><span>差點 ${k.h}</span><span class="net2">淨桿 ${k.g - k.h}</span></div>` : ''}${r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : ''}</div>`;
+    return `<div class="band"><div class="cap">總桿冠軍</div><div class="nm" style="--n:${wide.toFixed(2)}"><span>${esc(name)}</span>${k ? ` <span class="st"><i>${k.g}</i> 桿</span>` : ''}</div>${k ? `<div class="sub"><span>差點 ${k.h}</span><span>淨桿 ${k.g - k.h}</span></div>` : ''}${r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : ''}</div>`;
   }
 
   function pad({ title, sub, value, old, code, msg, left, right, ok }) {

@@ -1,7 +1,7 @@
 // 公布後的成績圖片：一張直的 PNG。字體在 fonts/，載不到就整張改用手機內建的字，照樣是完整的圖。
 (function () {
   const W = 1080, L = 44, R = W - L;
-  const INK = '#1b2620', GREEN = '#14382a', PAPER = '#f7f2e6', BANDC = '#e7dbb8', GOLD = '#a98a4e', RULE = '#d3c9ad', RED = '#9c2718';
+  const INK = '#1b2620', GREEN = '#14382a', PAPER = '#f7f2e6', CAP = '#dcc58f', GOLD = '#a98a4e', RULE = '#d3c9ad', RED = '#9c2718';
   const WAIT = 6000;
   const sheets = {};
   // 載一份字體的清單（fonts/serif.css 或 fonts/sans.css）。清單很長，用到才載
@@ -70,21 +70,21 @@
 
     c.fillStyle = PAPER; c.fillRect(0, 0, W, canvas.height); c.textBaseline = 'alphabetic';
     const mid = W / 2;
-    c.fillStyle = BANDC; c.fillRect(0, BAND, W, top - BAND);
-    line(0, BAND, W, GOLD, 3); line(0, top - 3, W, GOLD, 3);
+    c.fillStyle = GREEN; c.fillRect(0, BAND, W, top - BAND); contours();
+    line(0, BAND, W, GOLD, 3);
     c.fillStyle = GREEN; fitted(serif, team, 46, R - L - 80); spaced(team, mid, 76, 5, 'center');
     serif(78); spaced(date, mid, 166, 2, 'center');
-    serif(56); spaced('總桿冠軍', mid, labelY, 14, 'center');
+    c.fillStyle = CAP; serif(56); spaced('總桿冠軍', mid, labelY, 14, 'center');
     { // 名字和桿數
-      let x = mid - champW(big) / 2; serif(big); spaced(champ, x, nameY, 6);
+      let x = mid - champW(big) / 2; c.fillStyle = PAPER; serif(big); spaced(champ, x, nameY, 6);
       if (has) { x += width(champ, 6) + gap; const k = Math.round(big * 1.1); c.textAlign = 'left'; serif(k); c.fillText(strokes, x, nameY); x += c.measureText(strokes).width + 16; serif(big); c.fillText('桿', x, nameY); }
     }
     if (has) {
-      c.textAlign = 'center';
-      [['差點', r.champion.h], ['淨桿', r.champion.g - r.champion.h], ['積分', pointsOf(r.champion.id)]].forEach(([t, n], i) => { c.fillStyle = i === 1 ? RED : INK; sans(56, i === 1 ? 700 : 500); c.fillText(t + ' ' + n, mid + (i - 1) * 300, statsY); });
+      c.fillStyle = PAPER; c.textAlign = 'center'; sans(56, 500);
+      [['差點', r.champion.h], ['淨桿', r.champion.g - r.champion.h], ['積分', pointsOf(r.champion.id)]].forEach(([t, n], i) => c.fillText(t + ' ' + n, mid + (i - 1) * 300, statsY));
       for (const k of [-1, 1]) line(mid + k * 150 - 1, statsY - 44, mid + k * 150 + 1, GOLD, 50);
     }
-    c.fillStyle = INK; sans(42); c.textAlign = 'center'; skipLines.forEach((t, i) => c.fillText(t, mid, skipY + i * 56));
+    c.fillStyle = PAPER; sans(42); c.textAlign = 'center'; skipLines.forEach((t, i) => c.fillText(t, mid, skipY + i * 56));
 
     // 表格：數字靠右對齊
     const X = { rank: 104, name: 148, g: 452, h: 576, net: 713, pts: 837 };
@@ -114,5 +114,16 @@
       });
     }
     return canvas;
+
+    // 果嶺的等高線，很淡，只當紙紋
+    function contours() {
+      c.save(); c.beginPath(); c.rect(0, BAND, W, top - BAND); c.clip(); const fade = c.createLinearGradient(560, 0, W, 0); fade.addColorStop(0, 'rgba(247,242,230,0)'); fade.addColorStop(1, 'rgba(247,242,230,.15)'); c.strokeStyle = fade; c.lineWidth = 2;
+      for (let k = 1; k < 15; k++) {
+        c.beginPath();
+        for (let a = 0; a <= 360; a += 3) { const t = a * Math.PI / 180, d = k * 62 * (1 + 0.16 * Math.sin(2 * t + 0.6) + 0.09 * Math.sin(3 * t + k * 0.12)); c.lineTo(W - 70 + Math.cos(t) * d * 1.15, BAND + 120 + Math.sin(t) * d * 0.9); }
+        c.closePath(); c.stroke();
+      }
+      c.restore();
+    }
   };
 })();
