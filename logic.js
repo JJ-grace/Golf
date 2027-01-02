@@ -213,6 +213,103 @@
     return out;
   }
 
+  /* ---------- 存檔前算好要改哪些資料 ----------
+     state 是 { players, months, … }，以下都不改原本的，回傳改好的一份 */
+  const setH = (m, hs) => ({ ...m, entries: { ...m.entries, ...Object.fromEntries(Object.entries(hs).map(([pid, h]) => [pid, { ...m.entries[pid], h }])) } });
+
+  // 改了一個月之後，後面還沒公布的月份，新人自動算的差點跟著換
+  function follow(state, m) {
+    const months = { ...state.months, [m.id]: m };
+    for (const [id, hs] of Object.entries(followFirst(state.months, m))) months[id] = setH(months[id], hs);
+    return { ...state, months };
+  }
+
+  // 有月份清掉、還沒救回來的時候，先記住清掉以前的差點，全部救回來就照著還原：
+  //   還沒公布的每筆成績記 o（人工重打的那筆會換成新的，沒有 o，就不還原）
+  //   每個球員記 o: { h 清掉以前, now 網站最後換成的 }，現在的差點和 now 不一樣就是人工改過，不還原
+  // 中間又輸入或公布別的成績，這些就不準了，丟掉，救回來時照規則算
+  const eachOpen = (months, change) => Object.fromEntries(Object.entries(months).map(([id, m]) => {
+    const fix = (d) => { const e = Object.entries(d.entries || {}), n = e.map(([pid, x]) => [pid, change(x, pid)]); return n.some(([, x], i) => x !== e[i][1]) ? { ...d, entries: Object.fromEntries(n) } : d; };
+    if (m.published) return [id, m];
+    const x = fix(m), c = x.cleared && !x.cleared.published ? fix(x.cleared) : x.cleared;
+    return [id, c === x.cleared ? x : { ...x, cleared: c }];
+  }));
+  const eachPlayer = (players, change) => Object.fromEntries(Object.entries(players).map(([pid, p]) => [pid, change(p)]));
+  const without = (x) => { if (!('o' in x)) return x; const { o, ...rest } = x; return rest; };
+  const missing = (s) => Object.values(s.months).some((m) => m.cleared);
+  const remember = (s) => (missing(s) ? s : { ...s, months: eachOpen(s.months, (e) => ({ ...e, o: e.h })), players: eachPlayer(s.players, (p) => ({ ...p, o: { h: p.hcp, now: p.hcp } })) }); // 已經有清掉的，就用那時記的
+  const forget = (s) => ({ ...s, months: eachOpen(s.months, without), players: eachPlayer(s.players, without) });
+  const recall = (s) => ({ ...s, months: eachOpen(s.months, (e) => ('o' in e ? { ...without(e), h: e.o } : e)), players: eachPlayer(s.players, (p) => (p.o && p.hcp === p.o.now ? { ...without(p), hcp: p.o.h, ...(p.o.h === p.hcp ? {} : { auto: p.o.h }) } : without(p))) });
+  const setHcp = (p, hcp) => ({ ...p, hcp, auto: hcp, ...(p.o && p.o.now === p.hcp ? { o: { ...p.o, now: hcp } } : {}) });
+
+  // 改了誰來、打幾桿。清掉過的月份開始輸入新的，原本的就不留了
+  function putScores(state, m) {
+    const old = state.months[m.id] || {}, a = old.entries || {}, changed = new Set(Object.keys({ ...a, ...m.entries }).filter((pid) => JSON.stringify(a[pid]) !== JSON.stringify(m.entries[pid])));
+    return follow(old.cleared ? forget(state) : { ...state, months: eachOpen(state.months, (e, pid) => (changed.has(pid) ? without(e) : e)) }, m);
+  }
+
+  // 公布或收回（data 是 null）一個月，同時換好大家下次的差點。球員的 auto：網站自己填的差點，用來分辨有沒有被人工改過
+  const release = (state, m, data) => settle(forget(state), m, data);
+  function settle(state, m, data) {
+    const months = { ...state.months, [m.id]: m }, players = { ...state.players }, pl = plan(months, m.id, data, players);
+    for (const [id, next] of Object.entries(pl.next)) if (id !== m.id) months[id] = { ...months[id], published: { ...months[id].published, next } };
+    for (const [id, hs] of Object.entries(pl.entries)) months[id] = setH(months[id], hs);
+    months[m.id] = { ...m, published: data && { ...data, next: pl.next[m.id] } };
+    for (const [pid, hcp] of Object.entries(pl.hcp)) players[pid] = setHcp(players[pid], hcp);
+    return { ...state, months, players };
+  }
+
+  const lastOf = (months, pid) => Object.values(months).filter((m) => m.published && m.published.entries[pid]).sort((a, b) => orderOf(b) - orderOf(a))[0];
+  const nextOf = (m, pid) => (m && m.published && m.published.next ? m.published.next[pid] : undefined);
+
+  // 清除整個月。原本的內容收在同一個月份的 cleared 裡（看的人讀不到），可以救回來；這個月再輸入新的成績就不留了
+  // people：這個月的人，清掉時的差點、他最後公布的是哪個月、是不是人工改過、清掉後變多少
+  function clearMonth(from, id) {
+    const state = remember(from), m = state.months[id], { entries = {}, ties = {}, hand = {}, published = null } = m;
+    const gone = { id, year: m.year, month: m.month, entries: {}, ties: {}, hand: { near: [], eagle: [], birdie: [] }, published };
+    let now = follow(state, gone);
+    if (published) now = settle(now, gone, null);
+    const people = {};
+    if (published) for (const p of Object.values(state.players)) {
+      const last = lastOf(state.months, p.id), left = now.players[p.id].hcp, next = nextOf(last, p.id);
+      if (last && (published.entries[p.id] || left !== p.hcp)) people[p.id] = { hcp: p.hcp, last: last.id, hand: next != null && next !== p.hcp, left };
+    }
+    now.months[id] = { ...now.months[id], cleared: { entries, ties, hand, published, at: orderOf(m), people } };
+    return now;
+  }
+  // 年度的月份改過、這個月的年月不一樣了，就不能救回來
+  const canRestore = (m) => !!m && !!m.cleared && m.cleared.at === orderOf(m);
+
+  // 救回來：和清掉以前一樣。中間有人工改過的差點不動；中間別的月份有變的，照現在的月份重算
+  function restoreMonth(state, id) {
+    const m = state.months[id], c = m.cleared;
+    const now = follow(state, { id, year: m.year, month: m.month, entries: c.entries, ties: c.ties, hand: c.hand, published: null });
+    const done = (t) => (missing(t) ? t : recall(t));
+    if (!c.published) return done(now);
+    const months = now.months, players = { ...now.players };
+    months[id] = { ...months[id], published: c.published };
+    const all = computeAll(months);
+    for (const mid of all.order) {
+      const had = months[mid].published.next, next = Object.fromEntries(everyone(all.byId[mid]).map((x) => [x.id, x.next]));
+      if (had && Object.keys(next).some((k) => next[k] !== had[k])) months[mid] = { ...months[mid], published: { ...months[mid].published, next } };
+    }
+    for (const p of Object.values(state.players)) {
+      const last = lastOf(months, p.id), r = c.people[p.id];
+      if (!last) continue;
+      const had = nextOf(state.months[last.id], p.id), next = nextOf(last, p.id), mine = !!r && r.last === last.id;
+      if (last.id !== id && !mine && next === had) continue;
+      if (p.hcp !== p.auto && p.hcp !== (r ? r.left : had)) continue; // 中間人工改過
+      const to = mine && (r.hand || next == null) ? r.hcp : next;
+      if (to == null || to === p.hcp) continue;
+      players[p.id] = setHcp(p, to);
+      for (const x of Object.values(months)) {
+        const e = !x.published && orderOf(x) > orderOf(m) && (x.entries || {})[p.id];
+        if (e && Number(e.h) === p.hcp) months[x.id] = setH(months[x.id], { [p.id]: to });
+      }
+    }
+    return done({ ...now, months, players });
+  }
+
   const face = (r) => JSON.stringify([r.champion && r.champion.id, r.ranks.map((x) => [x.id, x.award])]);
 
   // 公布這個月之後，後面哪些已公布的月份會跟著變
@@ -238,6 +335,6 @@
   };
   const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
-  root.GolfLogic = { HAND, AD, useRanges, spanOf, spanText, rangeText, monthsOf, rangeChoices, withRange, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, plan, laterChanges, clean, sameData };
+  root.GolfLogic = { HAND, AD, useRanges, spanOf, spanText, rangeText, monthsOf, rangeChoices, withRange, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, plan, putScores, release, clearMonth, canRestore, restoreMonth, laterChanges, clean, sameData };
   if (typeof module !== 'undefined') module.exports = root.GolfLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

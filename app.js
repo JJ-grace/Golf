@@ -49,6 +49,10 @@
 
   // 「2027 年 8 月」不要從中間換行
   const dates = (text) => esc(text).replace(/(到 )?(\d+ 年 )?\d+ 個?月|\d+ 年度?/g, '<span class="keep">$&</span>');
+  const changes = (later) => later.map((x) => {
+    const a = x.before && nameOf(x.before.id), b = x.after && nameOf(x.after.id);
+    return `<p>${L.dateText(x)}：${a === b ? '名次會變' : `總桿冠軍從 ${esc(a || '從缺')} 變成 ${esc(b || '從缺')}`}</p>`;
+  }).join('');
   const tileM = (act, m, on) => `<button class="tile month ${on ? 'next' : ''}" data-act="${act}" data-m="${m}">${m} 月${on ? '<i>現在</i>' : ''}</button>`;
 
   const NO_HCP = '還沒有差點';
@@ -122,7 +126,7 @@
         ${byYear(year(), (list) => `<div class="two">${list.map((mm) => {
           const id = L.monthId(year(), mm);
           const m = getMonth(id), n = people(m);
-          const st = m.published ? (dirty(m) ? '改過，還沒公布' : '已公布') : n ? `已輸入 ${n} 人` : '還沒輸入';
+          const st = m.published ? (dirty(m) ? '改過，還沒公布' : '已公布') : n ? `已輸入 ${n} 人` : L.canRestore(S.months[id]) ? '清掉了' : '還沒輸入';
           return `<button class="tile month ${id === next ? 'next' : ''}" data-act="open" data-id="${id}">${m.month} 月<i>${st}</i></button>`;
         }).join('')}</div>`)}
         <div class="foot">${btn('manage', '名單、網址和管理碼')}</div>`;
@@ -138,6 +142,7 @@
           return `<button class="tile ${e ? 'on' : ''}" data-act="who" data-id="${esc(p.id)}">${esc(p.name)}${e ? `<i>${Number(e.g)}</i>` : ''}</button>`;
         }).join('')}</div>
         <div style="margin-top:20px">${btn('add', '加新球員')}</div>
+        ${n || m.published ? `<div class="foot clear">${btn('clear1', '清除這個月', 'danger')}</div>` : L.canRestore(S.months[m.id]) ? `<div class="foot clear"><p>這個月清掉了。還沒輸入新的成績以前，都可以救回來。</p>${btn('restore', '救回來')}</div>` : ''}
         <div class="bar">${failNote()}<p role="status">${esc(ui.msg || `已輸入 ${n} 人`)}${(n || ui.msg) && saveText() ? '，' + saveText() : ''}</p>${btn('done', '都輸入好了', 'go')}</div>`;
     },
 
@@ -177,10 +182,7 @@
       const hcps = `${firsts.length ? `<h2>新人的差點</h2><p>打滿 3 次，這次開始排名</p>${firsts.map((x) => `<div class="row"><div class="who"><b>${esc(nameOf(x.id))}</b></div><span class="cut">差點 <b>${x.h}</b></span></div>`).join('')}` : ''}<h2>下次的差點</h2><p>${cuts.length ? (same ? '公布時已經換好，其他人不變' : '公布後會自動換，其他人不變') : '這次沒有人要換差點'}</p>
         ${cuts.map((x) => `<div class="row"><div class="who"><b>${esc(nameOf(x.id))}</b></div><span class="cut">${x.h} 變 <b>${x.next}</b></span></div>`).join('')}
         ${played && cuts.length && !same ? '<p>後面的月份已經用過的差點不會改</p>' : ''}`;
-      const warn = later.length ? `<div class="note"><b>後面的月份也會跟著變：</b>${later.map((x) => {
-        const a = x.before && nameOf(x.before.id), b = x.after && nameOf(x.after.id);
-        return `<p>${L.dateText(x)}：${a === b ? '名次會變' : `總桿冠軍從 ${esc(a || '從缺')} 變成 ${esc(b || '從缺')}`}</p>`;
-      }).join('')}</div>` : '';
+      const warn = later.length ? `<div class="note"><b>後面的月份也會跟著變：</b>${changes(later)}</div>` : '';
       return `${back('回去改成績')}<h1>${same ? L.dateText(m) + '已經公布' : '先檢查，再公布'}</h1><p>${same ? '大家現在看到的就是這樣' : '這些現在只有你看得到'}</p>${failNote()}
         ${ties}
         ${blocked ? '' : `<div class="champ" style="background:var(--soft);text-align:center;padding:2px">${champ.replace('class="champ"', 'class="champ" style="margin:0;background:none"')}</div>${list}${hcps}`}
@@ -260,13 +262,28 @@
       return back() + pad({ title: '哪個年度？', sub: y >= 100 && y <= 199 ? L.rangeText(y) : '打開始的那一年', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
     },
 
+    // 清除整個月：先說清楚會清掉什麼，再問一次
+    clear() {
+      const m = getMonth(ui.id), n = people(m), pub = m.published, later = pub ? changes(L.laterChanges(S.months, { id: m.id, data: { entries: {}, ties: {}, hand: blankHand() } })) : '';
+      return `${back('不清除')}<h1>清除 ${dates(L.dateText(m))}？</h1>${failNote()}
+        <ul class="tell"><li>${n ? `${n} 個人的桿數和特別獎都會清掉` : '特別獎會清掉'}</li><li>${pub ? '這個月已經公布。清掉以後，大家就看不到了' : '這個月還沒公布，大家本來就看不到'}</li>${pub ? `<li>差點會換回這個月以前的${Object.values(S.months).some((x) => x.published && L.orderOf(x) > L.orderOf(m)) ? '，後面月份用過的不改' : ''}</li>` : ''}<li>球員名單和別的月份打的桿數都不會動</li></ul>
+        ${later ? `<div class="note"><b>後面的月份也會跟著變：</b>${later}</div>` : ''}
+        <p>清掉以後還可以救回來，直到這個月輸入新的成績。</p>
+        <div class="stack">${btn('wipe', '清除這個月', 'danger')}${btn('back', '不清除')}</div>`;
+    },
+
+    cleared() {
+      const m = getMonth(ui.id);
+      return `<div style="padding-top:40px"><h1>${dates(L.dateText(m))}清掉了</h1><p>要救回來的話，現在按「救回來」，或是之後到這個月的最下面按。</p>${failNote()}<div class="stack">${btn('tomonths', '好', 'go')}${btn('restore', '救回來')}</div></div>`;
+    },
+
     ask() {
       return `<div style="padding-top:40px"><h1>${esc(ui.title)}</h1><p>${dates(ui.text)}</p><div class="stack">${ui.yes ? btn('yes', ui.yes, 'go') : ''}${btn('back', ui.no, ui.yes ? '' : 'go')}</div></div>`;
     },
   };
 
   const plain = new Set(['login']); // 輸入的畫面維持白底
-  const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'season', 'from', 'to', 'year', 'ask']);
+  const admin = new Set(['months', 'entry', 'clear', 'cleared', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'season', 'from', 'to', 'year', 'ask']);
 
   const PROBLEM = { nokey: '請用球隊群組裡的完整網址打開，才看得到成績。', key: '這個網址已經不能用了。請到球隊群組找新的網址。' };
 
@@ -342,35 +359,20 @@
 
   /* ---------- 動作 ---------- */
   const putMonth = (m) => store.saveMonth(m);
-  // 改了誰來、打幾桿：後面還沒公布的月份，新人自動算的差點跟著換
-  function putScores(m) {
-    for (const [id, hs] of Object.entries(L.followFirst(S.months, m))) {
-      const x = getMonth(id);
-      for (const [pid, h] of Object.entries(hs)) x.entries[pid] = { ...x.entries[pid], h };
-      putMonth(x);
-    }
-    putMonth(m);
+  // 把改好的一份存回去，只存有變的
+  function commit(next) {
+    const was = S;
+    for (const [id, m] of Object.entries(next.months)) if (m !== was.months[id]) store.saveMonth(m);
+    for (const [id, p] of Object.entries(next.players)) if (p !== was.players[id]) store.savePlayer(p);
   }
+  const putScores = (m) => commit(L.putScores(S, m));
   // 這個人這個月用多少差點。auto：照前三次算的（0 是還不滿三次）；自動算的會跟著桿數變，人工改過的不變
   function hcpFor(pid, m, g) {
     const p = player(pid), e = m.entries[pid], auto = L.firstHandicap(S.months, pid, m, g);
     const mine = e && Number(e.h) && Number(e.h) !== L.startHandicap(S.months, pid, m, e.g) ? Number(e.h) : 0; // 平常的差點，或人工改過的
     return { auto, h: mine || (e ? 0 : Number(p.hcp)) || L.startHandicap(S.months, pid, m, g) };
   }
-  // 公布或收回（data 是 null）一個月，同時換好大家下次的差點
-  function release(m, data) {
-    const months = { ...S.months, [m.id]: m }, pl = L.plan(months, m.id, data, S.players);
-    for (const [id, next] of Object.entries(pl.next)) {
-      if (id !== m.id) { const x = getMonth(id); putMonth({ ...x, published: { ...x.published, next } }); }
-    }
-    for (const [id, hs] of Object.entries(pl.entries)) {
-      const x = getMonth(id);
-      for (const [pid, h] of Object.entries(hs)) x.entries[pid] = { ...x.entries[pid], h };
-      putMonth(x);
-    }
-    putMonth({ ...m, published: data && { ...data, next: pl.next[m.id] } });
-    for (const [pid, hcp] of Object.entries(pl.hcp)) store.savePlayer({ ...player(pid), hcp });
-  }
+  const release = (m, data) => commit(L.release(S, m, data)); // 公布或收回（data 是 null）
   const digits = (cur, n, max) => { const t = (cur ?? '') + n; return t.length > max ? cur : t.replace(/^0+(?=\d)/, ''); };
 
   const acts = {
@@ -531,6 +533,19 @@
       goBack(ui.pid ? '' : `${name} 加進名單了`);
     },
     drop() { push({ at: 'ask', what: 'drop', pid: ui.pid, title: `把 ${nameOf(ui.pid)} 從名單拿掉？`, text: '以前的成績會留著，之後也可以放回來。', yes: '拿掉', no: '不要' }); },
+    clear1: () => push({ at: 'clear', id: ui.id }),
+    wipe() {
+      const m = getMonth(ui.id);
+      if (!people(m) && !m.published) return goBack();
+      commit(L.clearMonth(S, ui.id));
+      go({ at: 'cleared', id: ui.id, prev: { at: 'months', prev: { at: 'view' } } });
+    },
+    tomonths: () => go({ at: 'months', prev: { at: 'view' } }),
+    restore() {
+      if (!L.canRestore(S.months[ui.id])) return render();
+      commit(L.restoreMonth(S, ui.id));
+      go({ at: 'entry', id: ui.id, msg: '救回來了', prev: { at: 'months', prev: { at: 'view' } } });
+    },
     newcode: () => push({ at: 'code' }),
     address: () => push({ at: 'address' }),
     async copy() {

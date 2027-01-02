@@ -49,6 +49,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offse
 .prize span{font-size:28px;font-weight:700;line-height:1.35;min-width:84px;white-space:nowrap}
 .prize i{font-style:normal;font-size:21px;margin-left:6px}
 .foot{margin-top:36px;padding-top:20px;border-top:3px solid #d5dcd7}
+.foot.clear{margin-bottom:56px}.btn.danger{border-color:var(--red);color:var(--red)}
+.tell{margin:12px 0;padding-left:1.1em}.tell li{margin:8px 0}
 .small{font-size:18px;text-align:center}
 
 /* 點名字 */
@@ -132,4 +134,4 @@ html:has(.look){background:#f7f2e6}
 .look .foot{border-top-color:var(--rule)}
 .look .shot{border:1.5px solid var(--gold);border-radius:0}.shot.blank{aspect-ratio:1080/2000;background:#efe9d9}
 @media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:21px}.sub span{padding:0 9px}.look .prize{gap:14px}}
-@media(min-width:351px){.look .row .who span{font-size:20px}}
+@media(min-width:385px){.look .row .who span{font-size:20px}}
