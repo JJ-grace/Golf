@@ -8,6 +8,7 @@
   let S = { players: {}, months: {}, settings: {} };
   let ui = { at: 'view' };       // 現在在哪個畫面，和那個畫面要記的東西
   let entryScroll = 0;
+  let shownAt = 0;               // 這一頁什麼時候打開的
   let blockUntil = 0;            // 換畫面後短暫不收點按，免得連點兩下按到下一頁
   let shot = null;               // { id, url, blob, name }
 
@@ -47,6 +48,8 @@
   // 一行一個的工具：左邊是要做的事，右邊可以多幾個字。left 要先 esc 過
   const tool = (act, left, { right, cls, extra } = {}) => `<button class="tool ${cls || ''}" data-act="${act}" ${extra || ''}><span>${left}</span>${right ? `<span class="r">${esc(right)}</span>` : ''}</button>`;
   const tools = (list, cls) => `<div class="tools ${cls || ''}">${list.join('')}</div>`;
+  // 捲下去時釘在上面的那條。最下面不放要常按的按鈕，會被瀏覽器自己的按鈕擋住
+  const pinBar = (buttons, words) => `<div class="pin">${words || ''}<div class="g">${buttons}</div></div>`;
   const saveText = () => ({ saving: '存檔中…', slow: '網路比較慢，還在存…', failed: '' }[S.saving] ?? '都存好了');
   const failNote = () => (S.saving === 'failed' ? `<div class="note"><p class="bad">還沒存到，先不要關掉。</p>${btn('retry', '再存一次')}</div>` : '');
 
@@ -94,10 +97,9 @@
       const prizes = prizesOf(r), many = all.order.length > 1;
       // 看完名單不用拉回去：最上面的按鈕捲不見時，上面釘一條一樣的，多一個「回最上面」
       const acts = (many ? btn('choose', '選月份') : '') + btn('photo', '成績圖片', '', `data-id="${id}"`);
-      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1><div class="acts">${acts}${btn('enter', '輸入成績', many ? 'wide' : '')}</div></div>${champBand(r)}
+      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1><div class="acts">${acts}${btn('champs', '整年冠軍')}${btn('enter', '輸入成績', many ? '' : 'wide')}</div></div>${champBand(r)}
         ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
-        <div style="margin-top:30px">${btn('champs', '看整年冠軍')}</div>
-        <div class="pin"><div>${acts}${btn('top', '回最上面')}</div></div>`;
+        ${pinBar(acts + btn('top', '回最上面'))}`;
     },
 
     // 選月份：公布過的都列出來，最新的在最上面
@@ -135,22 +137,23 @@
       const rest = list.filter((m) => m !== next), did = rest.filter((m) => m.published || people(m)).reverse(), later = rest.filter((m) => !m.published && !people(m));
       const split = (part, title, draw) => [...new Set(part.map(L.yearOf))].map((cal) => `<h2 class="cal">${cal} 年${title}</h2>` + draw(part.filter((m) => L.yearOf(m) === cal))).join('');
       return `${back('回成績頁')}<h1>輸入成績</h1>${failNote()}${top}
+        ${tools([tool('manage', '名單、網址和管理碼')], 'under')}
         ${split(did, '', (part) => part.map(row).join(''))}
-        ${split(later, '，還沒輸入', (part) => `<div class="later">${part.map((m) => `<button data-act="open" data-id="${m.id}">${m.month} 月</button>`).join('')}${'<span></span>'.repeat((4 - part.length % 4) % 4)}</div>`)}
-        ${tools([tool('manage', '名單、網址和管理碼')])}`;
+        ${split(later, '，還沒輸入', (part) => `<div class="later">${part.map((m) => `<button data-act="open" data-id="${m.id}">${m.month} 月</button>`).join('')}${'<span></span>'.repeat((4 - part.length % 4) % 4)}</div>`)}`;
     },
 
     entry() {
       const m = getMonth(ui.id), n = people(m);
       const list = roster().filter((p) => p.active !== false || m.entries[p.id]);
-      return `${back('回月份')}<h1>${L.dateText(m)}</h1><p>誰有來？點名字，再打桿數</p>
+      const done = btn('done', '都輸入好了', 'go'), words = `${failNote()}<p class="stat" role="status">${esc(ui.msg || `已輸入 ${n} 人`)}${(n || ui.msg) && saveText() ? '，' + saveText() : ''}</p>`;
+      return `<div class="hd">${back('回月份')}${done}</div><h1>${L.dateText(m)}</h1><p>誰有來？點名字，再打桿數</p>${words}
         ${m.published ? '<div class="note">這個月公布過了。改完要再公布一次，大家才會看到。</div>' : ''}
         <div class="two" style="margin-top:12px">${list.map((p) => {
           const e = m.entries[p.id];
           return `<button class="tile ${e ? 'on' : ''}" data-act="who" data-id="${esc(p.id)}">${esc(p.name)}${e ? `<i>${Number(e.g)}</i>` : ''}</button>`;
         }).join('')}</div>
         ${n || m.published ? tools([tool('add', '加新球員'), tool('clear1', '清除這個月', { cls: 'danger' })]) : L.canRestore(S.months[m.id]) ? tools([tool('add', '加新球員'), tool('restore', '救回來<small>這個月清掉了，輸入新的成績以前都可以救</small>')]) : tools([tool('add', '加新球員')])}
-        <div class="bar">${failNote()}<p role="status">${esc(ui.msg || `已輸入 ${n} 人`)}${(n || ui.msg) && saveText() ? '，' + saveText() : ''}</p>${btn('done', '都輸入好了', 'go')}</div>`;
+        ${pinBar(btn('back', '回月份') + btn('done', '都輸入好了'), words)}`;
     },
 
     pad() {
@@ -190,34 +193,37 @@
         ${cuts.map((x) => `<div class="row"><div class="who"><b>${esc(nameOf(x.id))}</b></div><span class="cut">${x.h} 變 <b>${x.next}</b></span></div>`).join('')}
         ${played && cuts.length && !same ? '<p>後面的月份已經用過的差點不會改</p>' : ''}`;
       const warn = later.length ? `<div class="note"><b>後面的月份也會跟著變：</b>${changes(later)}</div>` : '';
+      const word = m.published ? '重新公布' : '公布成績', act = (cls) => (blocked ? btn('', word, cls, 'disabled') : same ? btn('photo', '看成績圖片', cls) : btn('publish', word, cls));
       return `${back('回去改成績')}<h1>${same ? L.dateText(m) + '已經公布' : '先檢查，再公布'}</h1><p>${same ? '大家現在看到的就是這樣' : '這些現在只有你看得到'}</p>${failNote()}
-        ${ties}
-        ${blocked ? '' : champ + list + hcps}
+        <div style="margin-top:12px">${act('go')}</div>${blocked ? '<p class="small bad">下面同分的先選好，才能公布</p>' : ''}
+        ${warn}${ties}
         <h2>其他獎項</h2><p>有人拿才選</p>
         ${L.HAND.map((h) => `<div class="pickrow"><div><b>${h.name}</b>${esc(countNames(r.hand[h.key])) || '還沒選'}</div>${btn('pick', '選人', '', `data-kind="${h.key}"`)}</div>`).join('')}
-        ${warn}
-        <div class="stack">${blocked ? '<p class="small bad">上面同分的還沒選，選好才能公布</p>' + btn('', m.published ? '重新公布' : '公布成績', 'go', 'disabled')
-          : same ? btn('photo', '看成績圖片', 'go') : btn('publish', m.published ? '重新公布' : '公布成績', 'go')}
-        ${dirty(m) ? btn('undo', '不改了，用原本公布的') : ''}</div>`;
+        ${blocked ? '' : champ + list + hcps}
+        ${dirty(m) ? tools([tool('undo', '不改了，用原本公布的')]) : ''}
+        ${pinBar(btn('back', '回去改成績') + act())}`;
     },
 
     pick() {
       const m = getMonth(ui.id), h = L.HAND.find((x) => x.key === ui.kind);
       const chosen = L.clean(m).hand[h.key], n = {};
       chosen.forEach((id) => { n[id] = (n[id] || 0) + 1; });
-      return `${back()}<h1>${h.name}</h1><p>點得獎的人，同一人拿兩次就點兩下</p>
+      const words = `<p class="stat ${ui.msg ? 'bad' : ''}" role="status">${esc(ui.msg || `選了 ${chosen.length} 個，最多 ${h.max} 個`)}</p>`;
+      return `<div class="hd">${back()}${btn('back', '選好了', 'go')}</div><h1>${h.name}</h1><p>點得獎的人，同一人拿兩次就點兩下</p>${words}
         <div class="two" style="margin-top:12px">${inOrder(Object.keys(m.entries)).map((id) => `<button class="tile ${n[id] ? 'on' : ''}" data-act="award" data-id="${esc(id)}">${esc(nameOf(id))}${n[id] ? `<i class="t">${n[id]} 次</i>` : ''}</button>`).join('')}</div>
-        <div class="bar"><p class="${ui.msg ? 'bad' : ''}" role="status">${esc(ui.msg || `選了 ${chosen.length} 個，最多 ${h.max} 個`)}</p><div class="two">${btn('unaward', '清掉重選')}${btn('back', '選好了', 'go', 'style="min-height:60px"')}</div></div>`;
+        ${chosen.length ? tools([tool('unaward', '清掉重選')]) : ''}
+        ${pinBar(btn('back', '回上一頁') + btn('back', '選好了'), words)}`;
     },
 
     photo() {
       const r = L.computeAll(S.months).byId[ui.id];
       if (!r) return back() + '<p>這個月還沒公布</p>';
-      return `<h1>${ui.just ? '公布好了' : L.dateText(r) + '成績圖片'}</h1><p>${ui.just ? '大家現在就看得到。也可以把圖片傳到群組：' : '可以傳到群組'}</p>
-        ${shot && shot.id === ui.id ? btn('share', '傳到群組', 'go') : btn('', '圖片準備中…', 'go', 'disabled')}
+      const send = (cls) => (shot && shot.id === ui.id ? btn('share', '傳到群組', cls) : btn('', '圖片準備中…', cls, 'disabled'));
+      return `${btn('home', '回成績頁', 'back')}<h1>${ui.just ? '公布好了' : L.dateText(r) + '成績圖片'}</h1><p>${ui.just ? '大家現在就看得到。也可以把圖片傳到群組：' : '可以傳到群組'}</p>
+        ${send('go')}
         <p class="msg" role="status">${esc(ui.msg)}</p>
         ${shot && shot.id === ui.id ? `<img class="shot" src="${shot.url}" alt="${L.dateText(r)}成績圖片">` : '<div class="shot blank"></div>'}
-        ${btn('home', '回成績頁')}`;
+        ${pinBar(btn('home', '回成績頁') + send())}`;
     },
 
     manage() {
@@ -306,6 +312,8 @@
     }
     const box = document.activeElement, keep = box && box.id && box.tagName === 'INPUT' ? [box.id, box.selectionStart] : null;
     app.innerHTML = (S.notice ? `<div class="note"><p>${esc(S.notice)}</p>${btn('gotit', '知道了')}</div>` : '') + (S.trouble ? '<div class="note">現在連不上，看到的可能不是最新的。</div>' : '') + screens[ui.at]();
+    const top = app.querySelector('.back');
+    if (top && !app.querySelector('.pin,.keys')) app.insertAdjacentHTML('beforeend', pinBar(btn(top.dataset.act, top.textContent))); // 每一頁捲下去都能回去；數字鍵那幾頁不用捲
     if (keep) { const el = document.getElementById(keep[0]); if (el) { el.focus(); try { el.setSelectionRange(keep[1], keep[1]); } catch { /* 不重要 */ } } }
     watchTop();
   }
@@ -314,7 +322,7 @@
   const pin = (on) => document.body.classList.toggle('pinned', on);
   const watch = new IntersectionObserver((list) => { const x = list[list.length - 1]; pin(!x.isIntersecting && x.boundingClientRect.bottom <= 0); });
   function watchTop() {
-    const el = ui.at === 'view' && app.querySelector('.pin') && app.querySelector('.acts');
+    const el = app.querySelector('.pin') && app.querySelector('.acts,.hd,.back');
     watch.disconnect();
     if (el) { pin(el.getBoundingClientRect().bottom <= 0); watch.observe(el); } else pin(false);
   }
@@ -323,6 +331,7 @@
   function go(next, scroll) {
     if (ui.at === 'entry') entryScroll = window.scrollY;
     ui = next;
+    shownAt = Date.now();
     if (ui.at !== 'view' && history.state !== 'in') history.pushState('in', ''); // 讓手機的返回手勢回上一頁，不會直接離開
     blockUntil = Date.now() + 350;
     render();
@@ -358,6 +367,9 @@
 
   const HOLD = '這裡不能直接傳。請按住下面的圖片，再選儲存，就能從群組傳照片。';
 
+  const toTop = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' });
+  const tell = (msg) => { stay({ msg }); toTop(); }; // 這句話寫在最上面，從釘住的那條按的人要看得到
+
   async function share() {
     if (!shot) return;
     const file = new File([shot.blob], shot.name, { type: 'image/png' });
@@ -368,10 +380,10 @@
     if (!/Line\/|FBAN|FBAV|Instagram/i.test(navigator.userAgent)) { // 這些 app 裡的瀏覽器不能下載
       const a = document.createElement('a');
       a.href = shot.url; a.download = shot.name; a.click();
-      stay({ msg: '圖片已存到這台裝置，可以從群組傳照片' });
+      tell('圖片已存到這台裝置，可以從群組傳照片');
       return;
     }
-    stay({ msg: HOLD });
+    tell(HOLD);
   }
 
   /* ---------- 動作 ---------- */
@@ -395,7 +407,7 @@
   const acts = {
     back: () => goBack(),
     home: () => (ui.prev && ui.prev.at === 'view' ? goBack() : go({ at: 'view', month: ui.id })),
-    top: () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
+    top: toTop,
     retry: () => store.retry(),
     gotit: () => store.clearNotice(),
     month: (d) => go({ at: 'view', month: d.id }),
@@ -606,6 +618,7 @@
   app.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-act]');
     if (!b || b.disabled || !b.dataset.act || busy || Date.now() < blockUntil) return;
+    if (b.dataset.act === 'publish' && Date.now() < shownAt + 1000) return; // 「選好了」多點一下，不要變成公布
     acts[b.dataset.act]?.(b.dataset);
   });
   app.addEventListener('input', (ev) => {
