@@ -110,11 +110,14 @@ html:has(.look){background:#f7f2e6}
 .cap{font-size:26px;letter-spacing:.24em;margin-right:-.24em;line-height:1.35}
 .nm{--w:calc(min(100vw,560px) - 36px);font-size:min(44px,max(calc(var(--w)/(var(--n) + 3.5)),min(27px,calc(var(--w)/var(--n)))));line-height:1.35}
 .nm span{display:inline-block;letter-spacing:.05em}.nm .st{margin-left:.35em;letter-spacing:0;white-space:nowrap}.nm i{font-style:normal;font-size:1.1em}
-.sub{display:flex;justify-content:center;margin-top:4px;font-size:25px;font-weight:500}.sub span{padding:0 20px;line-height:1.15}.sub span+span{border-left:1.5px solid var(--gold)}
+.sub{display:flex;justify-content:center;margin-top:4px;font-size:25px;font-weight:500}.sub span{padding:0 12px;line-height:1.15;white-space:nowrap}.sub span+span{border-left:1.5px solid var(--gold)}
 .band .why{font-size:18px;line-height:1.45;margin-top:10px}
 .look .head{border-bottom:2px solid var(--gold);font-weight:500;padding-top:16px}
 .look .row{border-bottom-color:var(--rule)}
 .look .row .k{font-weight:500}
+/* 名字和獎項一行，總桿、差點、積分在下面一行，淨桿在右邊 */
+.look .row.full{display:grid;grid-template:"k who tag net" auto "k three three net" auto/32px 1fr auto auto;column-gap:10px;row-gap:1px}
+.full .k{grid-area:k}.full .who{grid-area:who}.full .tag{grid-area:tag}.full .net{grid-area:net}.full .three{grid-area:three;display:flex;flex-wrap:wrap;gap:0 14px;font-size:18px;white-space:nowrap}
 .look .net{color:var(--green)}.look .net.red,.look .head .red{color:var(--net);font-weight:700}
 .head.none{font-weight:500}.look .head.none{margin-top:14px}
 .look .tag{background:none;color:var(--green);padding:0;font-size:22px}
@@ -130,4 +133,4 @@ html:has(.look){background:#f7f2e6}
 .look .btn[disabled]{border-color:#c9c1aa;color:#5f6257;background:#efe9d9}
 .look .foot{border-top-color:var(--rule)}
 .look .shot{border:1.5px solid var(--gold);border-radius:0}.shot.blank{aspect-ratio:1080/2000;background:#efe9d9}
-@media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:23px}.look .prize{gap:14px}}
+@media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:21px}.sub span{padding:0 9px}.look .row.full{grid-template-columns:28px 1fr auto auto;column-gap:8px}.full .three{font-size:17px;gap:0 8px}.look .prize{gap:14px}}
