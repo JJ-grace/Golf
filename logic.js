@@ -33,6 +33,41 @@
     return Math.max(0, Math.round(tenths / 10)); // 每次扣的都是 0.2 的倍數，不會剛好落在 .5
   }
 
+  // 新人的第一個差點（章程第 11、15 條）：前三次總桿平均減 72，乘 0.8，四捨五入。第三次當場就用，所以那次就排名。
+  // 前三次照月份先後算，不看先打哪個月；有過差點、後來被改回 0 的人，從那之後重新算三次。
+  // month：這次是哪個月；g：這次的總桿。還不滿三次是 0。
+  const before = (months, pid, month) => Object.values(months)
+    .filter((m) => orderOf(m) < orderOf(month) && (m.entries || {})[pid])
+    .sort((a, b) => orderOf(a) - orderOf(b))
+    .map((m) => ({ g: Number(m.entries[pid].g), h: Number(m.entries[pid].h), published: !!m.published }));
+  const newGames = (months, pid, month) => { const list = before(months, pid, month); return list.slice(list.findLastIndex((x) => x.h) + 1).map((x) => x.g); };
+  function firstHandicap(months, pid, month, g) {
+    const three = [...newGames(months, pid, month), Number(g)].slice(0, 3);
+    return three.length < 3 || !(Number(g) > 0) ? 0 : Math.max(1, Math.round((three[0] + three[1] + three[2] - 3 * TARGET) * 4 / 15));
+  }
+  // 沒有差點的人，這次該用多少：滿三次就算出來；前一次剛算出來、還沒公布的，沿用那一個
+  function startHandicap(months, pid, month, g) {
+    const last = before(months, pid, month).pop();
+    return firstHandicap(months, pid, month, g) || (last && last.h && !last.published ? last.h : 0);
+  }
+  // 一個月改了之後，後面還沒公布的月份裡，哪些自動算出來的差點要跟著換。人工改過的和公布過的不動。
+  // 回傳 { 月份 id: { 球員 id: 差點 } }
+  function followFirst(months, month) {
+    const was = months[month.id] || {}, now = { ...months, [month.id]: month }, out = {};
+    const same = (pid) => JSON.stringify((was.entries || {})[pid]) === JSON.stringify((month.entries || {})[pid]);
+    const pids = Object.keys({ ...was.entries, ...month.entries }).filter((pid) => !same(pid));
+    const later = Object.values(months).filter((m) => !m.published && orderOf(m) > orderOf(month)).sort((a, b) => orderOf(a) - orderOf(b));
+    for (const pid of pids) for (const m of later) {
+      const e = (m.entries || {})[pid];
+      if (!e || (Number(e.h) && Number(e.h) !== startHandicap(months, pid, m, e.g))) continue;
+      const h = startHandicap(now, pid, m, e.g);
+      if (h === Number(e.h)) continue;
+      now[m.id] = { ...now[m.id], entries: { ...now[m.id].entries, [pid]: { ...e, h } } };
+      (out[m.id] ||= {})[pid] = h;
+    }
+    return out;
+  }
+
   // data: { entries: {id: {g 總桿, h 差點}}, ties: {'總桿-差點': [id 依年紀先後]}, hand: {near:[id], ...} }
   // barred: 這個年度已經拿過總桿冠軍的 id
   function computeMonth(data, barred) {
@@ -71,6 +106,7 @@
     ranks.forEach((x, i) => {
       x.rank = i + 1;
       x.award = AWARD_BY_RANK[x.rank] || '';
+      if (x.rank >= 10 && x.rank * 4 > list.length * 3) x.award = ''; // 章程：跳獎看當天有差點的人數，名次要在 3/4 以內（第 10 名要 14 人，第 15 名要 20 人）
       if (n >= BB_MIN && x.rank === n - 1) x.award = 'BB'; // 只拿 BB，原本那個名次的獎從缺
       x.points = x.award === 'BB' ? OTHER_POINTS : POINTS[i] ?? OTHER_POINTS;
       x.next = nextHandicap(x.h, x.net, x.award === 'BB' ? 0 : x.rank);
@@ -138,6 +174,7 @@
       const had = months[mid].published && months[mid].published.next;
       if (mid === id || (had && Object.keys(next).some((k) => next[k] !== had[k]))) out.next[mid] = next;
     }
+    const isFirst = (pid, e) => !!e && Number(e.h) > 0 && Number(e.h) === firstHandicap(months, pid, months[id], e.g); // 這次剛算出來的第一個差點
     const published = Object.values(months).filter((m) => m.published).sort((a, b) => orderOf(b) - orderOf(a));
     for (const p of Object.values(players)) {
       const was = published.find((m) => m.published.entries[p.id]);
@@ -145,14 +182,14 @@
       const applied = was && was.published.next ? was.published.next[p.id] : null;
       const now = nowId && everyone(after.byId[nowId]).find((x) => x.id === p.id);
       let to = null;
-      if (was && was.id === id && nowId !== id) { if (p.hcp === applied) to = Number(was.published.entries[p.id].h); } // 改成沒來，或整個月收回
+      if (was && was.id === id && nowId !== id) { if (p.hcp === applied) to = isFirst(p.id, was.published.entries[p.id]) ? 0 : Number(was.published.entries[p.id].h); } // 改成沒來，或整個月收回
       else if (now && was && was.id === nowId && applied != null) { if (now.next !== applied) to = now.next; }
-      else if (now && nowId === id && (now.next !== now.h || p.hcp === 0)) to = now.next; // 原本沒有差點的，改好就有了
+      else if (now && nowId === id && (now.next !== now.h || p.hcp === 0 || isFirst(p.id, now))) to = now.next; // 原本沒有差點的，公布就有了
       if (to == null || to === p.hcp) continue;
       out.hcp[p.id] = to;
       for (const m of Object.values(months)) {
         const e = !m.published && m.id !== id && orderOf(m) > orderOf(months[id]) && (m.entries || {})[p.id];
-        if (e && Number(e.h) === p.hcp) (out.entries[m.id] ||= {})[p.id] = to;
+        if (e && (Number(e.h) === p.hcp || (now && Number(e.h) === now.h && isFirst(p.id, now)))) (out.entries[m.id] ||= {})[p.id] = to;
       }
     }
     return out;
@@ -183,6 +220,6 @@
   };
   const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
-  root.GolfLogic = { HAND, SEASON, AD, seasonIndex, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
+  root.GolfLogic = { HAND, SEASON, AD, seasonIndex, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
   if (typeof module !== 'undefined') module.exports = root.GolfLogic;
 })(typeof window !== 'undefined' ? window : globalThis);
