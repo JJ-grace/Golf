@@ -41,11 +41,15 @@
 
   /* ---------- 小零件 ---------- */
   const btn = (act, text, cls, extra) => `<button class="btn ${cls || ''}" data-act="${act}" ${extra || ''}>${esc(text)}</button>`;
-  // 把一個年度的 12 個月分成兩段，每段標上是哪一年
-  const byYear = (y, draw) => [y + L.AD, y + L.AD + 1].map((cal) => `<h2 class="cal">${cal} 年</h2>` + draw(L.SEASON.filter((m) => L.yearOf({ year: y, month: m }) === cal))).join('');
+  // 把一個年度的月份照西元年分段，每段標上是哪一年
+  const byYear = (y, draw) => [y + L.AD, y + L.AD + 1].map((cal) => [cal, L.monthsOf(y).filter((m) => L.yearOf({ year: y, month: m }) === cal)]).filter(([, list]) => list.length).map(([cal, list]) => `<h2 class="cal">${cal} 年</h2>` + draw(list)).join('');
   const back = (text) => btn('back', text || '回上一頁', 'back');
   const saveText = () => ({ saving: '存檔中…', slow: '網路比較慢，還在存…', failed: '' }[S.saving] ?? '都存好了');
   const failNote = () => (S.saving === 'failed' ? `<div class="note"><p class="bad">還沒存到，先不要關掉。</p>${btn('retry', '再存一次')}</div>` : '');
+
+  // 「2027 年 8 月」不要從中間換行
+  const dates = (text) => esc(text).replace(/(到 )?(\d+ 年 )?\d+ 個?月|\d+ 年度?/g, '<span class="keep">$&</span>');
+  const tileM = (act, m, on) => `<button class="tile month ${on ? 'next' : ''}" data-act="${act}" data-m="${m}">${m} 月${on ? '<i>現在</i>' : ''}</button>`;
 
   const NO_HCP = '還沒有差點';
   const hcpText = (h) => (Number(h) ? '差點 ' + esc(h) : NO_HCP);
@@ -71,7 +75,7 @@
 
   function pad({ title, sub, value, old, code, msg, left, right, ok }) {
     const key = (n) => `<button data-act="key" data-n="${n}">${n}</button>`;
-    return `<div class="ask"><div><h1>${esc(title)}</h1><p>${esc(sub)}</p></div><div class="big ${old ? 'old' : ''} ${code ? 'code' : ''}" aria-live="polite">${esc(value)}</div></div>
+    return `<div class="ask"><div><h1>${esc(title)}</h1><p>${dates(sub)}</p></div><div class="big ${old ? 'old' : ''} ${code ? 'code' : ''}" aria-live="polite">${esc(value)}</div></div>
       <p class="msg bad" role="alert">${esc(msg)}</p>
       <div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(key).join('')}<button class="w" data-act="clear">${left || '清掉'}</button>${key(0)}${right || '<span></span>'}</div>
       ${btn('ok', ok || '確定', 'go')}`;
@@ -102,7 +106,7 @@
     champs() {
       const all = L.computeAll(S.months);
       const y = ui.year;
-      return `${back()}<h1>${y + L.AD} 年度總桿冠軍</h1><p>9 月到隔年 8 月，一個人只能拿一次</p>` + byYear(y, (list) => list.map((m) => {
+      return `${back()}<h1>${y + L.AD} 年度總桿冠軍</h1><p>${dates(L.rangeText(y))}<br>一個人只能拿一次</p>` + byYear(y, (list) => list.map((m) => {
         const r = all.byId[L.monthId(y, m)];
         return `<div class="row"><span class="k" style="width:70px;text-align:left">${m} 月</span><div class="who">${r ? `<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>` : '還沒公布'}</div>${r && r.champion ? `<span class="net" style="width:auto">${r.champion.g} 桿</span>` : ''}</div>`;
       }).join(''));
@@ -120,11 +124,11 @@
     },
 
     months() {
-      const ids = L.SEASON.map((m) => L.monthId(year(), m));
+      const ids = L.monthsOf(year()).map((m) => L.monthId(year(), m));
       // 粗框提示接下來該填的月份：最後公布的下一個月；都還沒公布就用今天的月份
       const last = ids.reduce((k, id, i) => (getMonth(id).published ? i : k), -1);
-      const now = new Date(), nowId = L.monthId(now.getFullYear() - L.AD - (now.getMonth() + 1 < L.SEASON[0] ? 1 : 0), now.getMonth() + 1);
-      const next = last >= 0 ? ids[last + 1] : ids.includes(nowId) ? nowId : ids[0];
+      const now = new Date(), nowId = ids.find((id) => L.dateText(getMonth(id)) === `${now.getFullYear()} 年 ${now.getMonth() + 1} 月`);
+      const next = last >= 0 ? ids[last + 1] : nowId || ids[0];
       return `${back('回成績頁')}<h1>要輸入哪個月？</h1>${failNote()}
         ${byYear(year(), (list) => `<div class="two">${list.map((mm) => {
           const id = L.monthId(year(), mm);
@@ -222,7 +226,7 @@
       const row = (p) => `<div class="pickrow"><div><b>${esc(p.name)}</b>${p.active === false ? '已拿掉' : hcpText(p.hcp)}</div>${btn('edit', p.active === false ? '放回來' : '修改', '', `data-id="${esc(p.id)}"`)}</div>`;
       const gone = roster().filter((p) => p.active === false);
       return `${back()}<h1>名單、網址和管理碼</h1>${failNote()}
-        <div class="stack" style="margin-top:12px">${btn('add', '加新球員')}${btn('address', '給大家看的網址')}<div class="two">${btn('newcode', '改管理碼')}${btn('newyear', '換年度')}</div></div>
+        <div class="stack" style="margin-top:12px">${btn('add', '加新球員')}${btn('address', '給大家看的網址')}<div class="two">${btn('newcode', '改管理碼')}${btn('season', '年度和月份')}</div></div>
         <h2>名單，${roster().length - gone.length} 人</h2>${roster().filter((p) => p.active !== false).map(row).join('')}
         ${gone.length ? `<h2>拿掉的人</h2><p>以前的成績都還在</p>${gone.map(row).join('')}` : ''}`;
     },
@@ -248,17 +252,32 @@
         <div class="foot"><p>網址傳到外面去了，可以換一個新的。</p>${btn('askaddress', '換新網址')}</div>`;
     },
 
+    // 年度：從哪個月到哪個月，和換年度
+    season() {
+      return `${back()}<h1>${year() + L.AD} 年度</h1><p class="span">${dates(L.rangeText(year()))}</p>${failNote()}
+        <div class="stack" style="margin-top:16px">${btn('range', '改開始和結束的月份')}${btn('newyear', '換年度')}</div>`;
+    },
+    from() {
+      const now = L.monthsOf(year())[0], cal = year() + L.AD;
+      return `${back('不改了')}<h1>從哪個月開始？</h1><h2 class="cal">${cal} 年</h2><div class="two">${Array.from({ length: 12 }, (_, i) => i + 1).map((m) => tileM('from', m, m === now)).join('')}</div>`;
+    },
+    to() {
+      const { ends = [], limit } = L.rangeChoices(S.months, year(), ui.from), now = L.spanOf(year()).last;
+      return `${back()}<h1>到哪個月結束？</h1><p>從 ${year() + L.AD} 年 ${ui.from} 月開始${limit ? '<br>' + dates(limit) : ''}</p>` + [...new Set(ends.map((e) => e.year))].map((cal) => `<h2 class="cal">${cal} 年</h2><div class="two">${ends.filter((e) => e.year === cal).map((e) => tileM('to', e.month, e.n === now)).join('')}</div>`).join('');
+    },
+
     year() {
-      return back() + pad({ title: '哪一年？', sub: '從 9 月算起', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
+      const y = (ui.buf ?? year() + L.AD) - L.AD;
+      return back() + pad({ title: '哪個年度？', sub: y >= 100 && y <= 199 ? L.rangeText(y) : '打開始的那一年', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
     },
 
     ask() {
-      return `<div style="padding-top:40px"><h1>${esc(ui.title)}</h1><p>${esc(ui.text)}</p><div class="stack">${btn('yes', ui.yes, 'go')}${btn('back', ui.no)}</div></div>`;
+      return `<div style="padding-top:40px"><h1>${esc(ui.title)}</h1><p>${dates(ui.text)}</p><div class="stack">${ui.yes ? btn('yes', ui.yes, 'go') : ''}${btn('back', ui.no, ui.yes ? '' : 'go')}</div></div>`;
     },
   };
 
   const plain = new Set(['login']); // 輸入的畫面維持白底
-  const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'year', 'ask']);
+  const admin = new Set(['months', 'entry', 'pad', 'check', 'pick', 'manage', 'player', 'code', 'address', 'season', 'from', 'to', 'year', 'ask']);
 
   const PROBLEM = { nokey: '請用球隊群組裡的完整網址打開，才看得到成績。', key: '這個網址已經不能用了。請到球隊群組找新的網址。' };
 
@@ -454,6 +473,10 @@
         putScores({ ...m, ...L.clean(m.published) });
         return go({ at: 'months', prev: { at: 'view' } });
       }
+      if (ui.what === 'range') {
+        store.saveSettings({ ...S.settings, ranges: ui.ranges });
+        return go({ at: 'season', prev: { at: 'manage', prev: { at: 'months', prev: { at: 'view' } } } });
+      }
       if (ui.what === 'address') return ask(store.newAddress(), 'ask', () => goBack('換好了，請複製新網址傳到群組'), (msg) => goBack(msg));
       if (ui.what === 'drop') {
         store.savePlayer({ ...player(ui.pid), active: false });
@@ -532,6 +555,24 @@
     },
     askaddress: () => push({ at: 'ask', what: 'address', title: '換新網址？', text: '舊網址會馬上不能用，要把新網址再傳到群組。', yes: '換新網址', no: '不要' }),
     newyear: () => push({ at: 'year' }),
+    season: () => push({ at: 'season' }),
+    range: () => push({ at: 'from' }),
+    from(d) {
+      const { why } = L.rangeChoices(S.months, year(), Number(d.m));
+      if (why) return push({ at: 'ask', title: `不能從 ${d.m} 月開始`, text: why, no: '知道了' });
+      push({ at: 'to', from: Number(d.m) });
+    },
+    to(d) {
+      const y = year(), e = (L.rangeChoices(S.months, y, ui.from).ends || []).find((x) => x.month === Number(d.m));
+      if (!e) return goBack();
+      if (e.why) return push({ at: 'ask', title: `不能到 ${d.m} 月結束`, text: e.why, no: '知道了' });
+      const ranges = L.withRange(S.months, y, ui.from, e.month), before = L.rangeText(y - 1);
+      L.useRanges(ranges);
+      const text = L.rangeText(y), count = L.monthsOf(y).length, prev = L.rangeText(y - 1);
+      L.useRanges(S.settings.ranges);
+      const cut = prev !== before && Object.values(S.months).some((m) => Number(m.year) === y - 1);
+      push({ at: 'ask', what: 'range', ranges, title: `${y + L.AD} 年度改成這樣？`, text: `${text}，一共 ${count} 個月。${cut ? `${y - 1 + L.AD} 年度會變成 ${prev}。` : ''}`, yes: '好，就這樣改', no: '回去改' });
+    },
   };
 
   // 等資料庫回答。訊息是空字串代表成功；等的時候離開了那頁就不理它
@@ -567,5 +608,5 @@
     goBack();
   });
   window.golfSheet('serif').catch(() => {}); // 冠軍的名字用的字體；載不到就用手機的
-  store.start((s) => { if (s.notice && !S.notice) ui.msg = ''; S = s; render(); if (ui.at === 'photo' && !shot && S.loaded) makeShot(); });
+  store.start((s) => { if (s.notice && !S.notice) ui.msg = ''; S = s; L.useRanges(s.settings.ranges); render(); if (ui.at === 'photo' && !shot && S.loaded) makeShot(); });
 }

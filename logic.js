@@ -14,15 +14,53 @@
     { key: 'eagle', name: '老鷹獎', max: 3 },
     { key: 'birdie', name: '博蒂獎', max: 6 },
   ];
-  const SEASON = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8]; // 年度從 9 月到隔年 8 月（115 年度的紙本成績單）
+  // 年度的月份。存的是民國年度（115），畫面上都寫西元的實際年月：115 年度從 2026 年開始，它的 1 月是 2027 年 1 月。
+  // ranges：{ 115: [開始月, 結束月] }。沒設過的年度照前一個設過的；最早的用 9 月到隔年 8 月（115 年度的紙本成績單）。
+  const AD = 1911, FIRST_RANGE = [9, 8];
+  const good = (r) => Array.isArray(r) && r.length === 2 && r.every((n) => Number.isInteger(n) && n >= 1 && n <= 12);
+  let ranges = {};
+  const useRanges = (r) => { ranges = Object.fromEntries(Object.entries(r || {}).filter(([, x]) => good(x))); };
+  const rawRange = (year) => ranges[Math.max(...Object.keys(ranges).map(Number).filter((y) => y <= year))] || FIRST_RANGE;
+  const at = (calendar, month) => calendar * 12 + month - 1;                        // 西元年月變成一個數字，好比先後
+  const textOf = (n) => Math.floor(n / 12) + ' 年 ' + (n % 12 + 1) + ' 月';
+  // 一個年度頭尾兩個月。下一個年度提早開始的話，這個年度就到它的前一個月
+  function spanOf(year) {
+    const [from, to] = rawRange(Number(year)), first = at(Number(year) + AD, from), next = ranges[Number(year) + 1];
+    const last = first + (to - from + 12) % 12;
+    return { first, last: next ? Math.min(last, at(Number(year) + 1 + AD, next[0]) - 1) : last };
+  }
+  const spanText = ({ first, last }) => textOf(first) + (last === first ? '' : '到 ' + (Math.floor(first / 12) === Math.floor(last / 12) ? (last % 12 + 1) + ' 月' : textOf(last)));
+  const rangeText = (year) => spanText(spanOf(year));
+  const monthsOf = (year) => { const { first, last } = spanOf(year); return Array.from({ length: last - first + 1 }, (_, i) => (first + i) % 12 + 1); };
 
-  const seasonIndex = (month) => SEASON.indexOf(Number(month));
   const monthId = (year, month) => year + '-' + String(month).padStart(2, '0');
-  const orderOf = (m) => Number(m.year) * 12 + seasonIndex(m.month);
-  // 存的是民國年度（115），畫面上都寫西元的實際年月：115 年度的 1 月是 2027 年 1 月。
-  const AD = 1911;
-  const yearOf = (m) => Number(m.year) + AD + (Number(m.month) < SEASON[0] ? 1 : 0);
+  const yearOf = (m) => Number(m.year) + AD + (Number(m.month) < rawRange(Number(m.year))[0] ? 1 : 0);
+  const orderOf = (m) => at(yearOf(m), Number(m.month));
   const dateText = (m) => yearOf(m) + ' 年 ' + Number(m.month) + ' 月';
+
+  // 要把一個年度改成從 from 月開始。已經有成績的月份都要留在原來的年月，所以有的月份不能選。
+  // 回傳 { why }（不能選的原因），或 { ends, limit }（可以選的結束月份，每個是 { n, month, year, why }；limit 是為什麼不到 12 個月）
+  function rangeChoices(months, year, from) {
+    const used = Object.values(months).filter((m) => m.published || Object.keys(m.entries || {}).length).map((m) => ({ year: Number(m.year), n: orderOf(m) })).sort((a, b) => a.n - b.n);
+    const mine = used.filter((m) => m.year === year), first = at(year + AD, from), stay = `要留在 ${year + AD} 年度裡。`;
+    const other = used.filter((m) => m.year < year && m.n >= first).pop();
+    if (other) return { why: `${textOf(other.n)}已經有成績，算在 ${other.year + AD} 年度裡。` };
+    if (mine.length && mine[0].n < first) return { why: `${textOf(mine[0].n)}已經有成績，${stay}` };
+    const top = mine.length ? mine[mine.length - 1].n : first;
+    if (top > first + 11) return { why: `${textOf(top)}已經有成績，${stay}一個年度最多 12 個月。` };
+    // 後面的年度已經有成績或設過月份的，不能蓋過去
+    const next = Object.keys(ranges).map(Number).concat(used.map((m) => m.year)).filter((y) => y > year).sort((a, b) => a - b)[0];
+    const edge = next ? spanOf(next).first - 1 : Infinity, stop = Math.min(first + 11, edge);
+    const limit = stop < first + 11 ? `${next + AD} 年度從 ${textOf(edge + 1)}開始，這裡最多到 ${textOf(edge)}` : '';
+    return { limit, ends: Array.from({ length: stop - first + 1 }, (_, i) => first + i).map((n) => ({ n, month: n % 12 + 1, year: Math.floor(n / 12), why: n < top ? `${textOf(top)}已經有成績，${stay}` : '' })) };
+  }
+  // 改好之後要存的 ranges。後面有成績的年度原本是跟著這個年度的，先把它們現在的月份記下來，才不會跟著變
+  function withRange(months, year, from, to) {
+    const out = { ...ranges };
+    for (const m of Object.values(months)) if (Number(m.year) > year && (m.published || Object.keys(m.entries || {}).length)) out[m.year] = rawRange(Number(m.year));
+    out[year] = [from, to];
+    return out;
+  }
   const tieKey = (g, h) => g + '-' + h;
 
   // 下次的差點。rank 0：總桿冠軍或 BB，不照名次扣，只看低於 72 桿的部分。
@@ -220,6 +258,6 @@
   };
   const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
-  root.GolfLogic = { HAND, SEASON, AD, seasonIndex, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
+  root.GolfLogic = { HAND, AD, useRanges, spanOf, spanText, rangeText, monthsOf, rangeChoices, withRange, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
   if (typeof module !== 'undefined') module.exports = root.GolfLogic;
 })(typeof window !== 'undefined' ? window : globalThis);
