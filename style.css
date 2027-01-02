@@ -3,7 +3,7 @@
    回上一頁是文字加箭頭；其他工具一行一個，放在金線下面 */
 :root{color-scheme:light;--paper:#f7f2e6;--ink:#1b2620;--green:#14382a;--gold:#a98a4e;--cap:#dcc58f;--rule:#d3c9ad;--net:#9c2718;--done:#cfe0c8;--card:#fffdf7;--edge:#8a7f5f;--quiet:#5c6056;--warn:#f6dfa4}
 *{box-sizing:border-box;min-width:0}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--paper)}
+html{scroll-padding-top:76px;-webkit-text-size-adjust:100%;text-size-adjust:100%;background:var(--paper)}
 body{margin:0;background:var(--paper);color:var(--ink);font:20px/1.45 "PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif;overflow-x:clip}
 main{max-width:560px;margin:0 auto;padding:12px 16px 32px}
 .work main{padding-top:6px}
@@ -50,7 +50,12 @@ button:focus-visible,input:focus-visible{outline:4px solid #1b6fd6;outline-offse
 .top{margin:-12px -16px 0;padding:16px 16px 14px;text-align:center}
 .top .team{font-size:21px;letter-spacing:.08em}
 .top h1{font-size:34px}
-.btn.choose{width:200px;margin:12px auto 2px;min-height:56px;font-size:23px}
+.acts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}.acts .btn{min-height:58px;padding:4px;font-size:23px}.acts .wide{grid-column:1/-1}
+/* 捲下去時釘在上面的那條。:before 把手機狀態列後面也塗滿，名單不會從上面露出來 */
+.pin{visibility:hidden;position:fixed;z-index:5;top:0;left:0;right:0;padding:7px 16px 9px;background:var(--green)}.pinned .pin{visibility:visible}
+.pin:before{content:"";position:absolute;left:0;right:0;bottom:100%;height:160px;background:var(--green)}
+.pin>div{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:9px;max-width:528px;margin:0 auto}
+.pin .btn{min-height:54px;padding:2px;border:0;background:var(--paper);font-weight:700;white-space:nowrap}
 .band{position:relative;isolation:isolate;padding:16px 0 18px;text-align:center;color:var(--paper)}
 .band:before{content:"";position:absolute;z-index:-1;inset:0 auto 0 50%;width:100vw;margin-left:-50vw;background:var(--green) url(green.svg) right top/auto 100% no-repeat;border-top:1.5px solid var(--gold)}
 .cap{color:var(--cap);font-size:26px;letter-spacing:.24em;margin-right:-.24em;line-height:1.35}
@@ -149,7 +154,7 @@ input{width:100%;min-height:64px;font-size:28px;padding:8px 14px;border:1.5px so
 /* 螢幕窄，或手機開了「放大顯示」 */
 @media(max-width:350px){
 main{padding-inline:12px}.top,.bar{margin-inline:-12px}.bar{padding-inline:12px}
-h1{font-size:29px}.top h1{font-size:30px}.sub{font-size:21px}.sub span{padding:0 9px}.prize{gap:14px}
+h1{font-size:29px}.top h1{font-size:30px}.acts{gap:8px}.acts .btn{font-size:21px}.pin{padding-inline:12px}.pin>div{gap:6px}.pin .btn{font-size:20px}.sub{font-size:21px}.sub span{padding:0 9px}.prize{gap:14px}
 .big{font-size:52px}.big.code{font-size:34px}.ask h1{font-size:30px}
 .two,.three{gap:8px}.tile{padding-inline:9px;font-size:22px;white-space:nowrap}.tile i{font-size:26px}.tile i.t{font-size:17px}
 .row{gap:8px}.row .k{width:28px;font-size:22px}.row .who b{font-size:25px}.row .who span{font-size:17px}.row .who i{margin-left:8px}.row .net{min-width:36px;font-size:28px}.tag{font-size:20px}

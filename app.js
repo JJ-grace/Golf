@@ -89,14 +89,15 @@
     view() {
       const all = L.computeAll(S.months);
       const id = all.byId[ui.month] ? ui.month : all.order[all.order.length - 1];
-      const enter = `<div class="foot">${btn('enter', '輸入成績')}</div>`;
-      if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1></div>${enter}`;
+      if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1><div class="acts">${btn('enter', '輸入成績', 'wide')}</div></div>`;
       const r = all.byId[id], { list } = resultList(r);
-      const prizes = prizesOf(r);
-      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${all.order.length > 1 ? btn('choose', '選月份', 'choose') : ''}</div>${champBand(r)}
+      const prizes = prizesOf(r), many = all.order.length > 1;
+      // 看完名單不用拉回去：最上面的按鈕捲不見時，上面釘一條一樣的，多一個「回最上面」
+      const acts = (many ? btn('choose', '選月份') : '') + btn('photo', '成績圖片', '', `data-id="${id}"`);
+      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1><div class="acts">${acts}${btn('enter', '輸入成績', many ? 'wide' : '')}</div></div>${champBand(r)}
         ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
-        <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
-        <div style="margin-top:12px">${btn('champs', '看整年冠軍')}</div>${enter}`;
+        <div style="margin-top:30px">${btn('champs', '看整年冠軍')}</div>
+        <div class="pin"><div>${acts}${btn('top', '回最上面')}</div></div>`;
     },
 
     // 選月份：公布過的都列出來，最新的在最上面
@@ -306,6 +307,16 @@
     const box = document.activeElement, keep = box && box.id && box.tagName === 'INPUT' ? [box.id, box.selectionStart] : null;
     app.innerHTML = (S.notice ? `<div class="note"><p>${esc(S.notice)}</p>${btn('gotit', '知道了')}</div>` : '') + (S.trouble ? '<div class="note">現在連不上，看到的可能不是最新的。</div>' : '') + screens[ui.at]();
     if (keep) { const el = document.getElementById(keep[0]); if (el) { el.focus(); try { el.setSelectionRange(keep[1], keep[1]); } catch { /* 不重要 */ } } }
+    watchTop();
+  }
+
+  // 最上面的按鈕還看得到就不釘，捲過去才釘
+  const pin = (on) => document.body.classList.toggle('pinned', on);
+  const watch = new IntersectionObserver((list) => { const x = list[list.length - 1]; pin(!x.isIntersecting && x.boundingClientRect.bottom <= 0); });
+  function watchTop() {
+    const el = ui.at === 'view' && app.querySelector('.pin') && app.querySelector('.acts');
+    watch.disconnect();
+    if (el) { pin(el.getBoundingClientRect().bottom <= 0); watch.observe(el); } else pin(false);
   }
 
   /* ---------- 換畫面 ---------- */
@@ -316,12 +327,13 @@
     blockUntil = Date.now() + 350;
     render();
     window.scrollTo(0, scroll || 0);
+    watchTop();
     if (ui.at === 'photo') makeShot();
   }
-  const push = (next) => go({ ...next, prev: ui });
+  const push = (next) => { if (ui.at === 'view') ui.y = window.scrollY; go({ ...next, prev: ui }); };
   const goBack = (msg) => {
     const p = ui.prev || { at: 'view' };
-    go({ ...p, msg: msg || '' }, p.at === 'entry' ? entryScroll : p.at === 'check' || p.at === 'manage' ? p.y : 0);
+    go({ ...p, msg: msg || '' }, p.at === 'entry' ? entryScroll : ['view', 'check', 'manage'].includes(p.at) ? p.y : 0);
   };
   const stay = (change) => { Object.assign(ui, change); render(); };
 
@@ -382,7 +394,8 @@
 
   const acts = {
     back: () => goBack(),
-    home: () => go({ at: 'view', month: ui.id }),
+    home: () => (ui.prev && ui.prev.at === 'view' ? goBack() : go({ at: 'view', month: ui.id })),
+    top: () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }),
     retry: () => store.retry(),
     gotit: () => store.clearNotice(),
     month: (d) => go({ at: 'view', month: d.id }),
