@@ -1,9 +1,7 @@
-// 排名、積分、差點的規則，照 TY 2027-01-01 給的最新版 Excel（原檔/vba3.txt）。這個檔案不碰畫面，也不碰存檔，換資料庫時不用改。
+// 排名、獎項、差點的規則，照 TY 2027-01-01 給的最新版 Excel（原檔/vba3.txt）。這個檔案不碰畫面，也不碰存檔，換資料庫時不用改。
 (function (root) {
   const AWARD_BY_RANK = { 1: '冠軍', 2: '亞軍', 3: '季軍', 4: '殿軍', 5: '跳獎', 7: 'Lucky 7', 10: '跳獎', 15: '跳獎' };
   const BB_MIN = 9;                                   // 淨桿排名要有 9 人以上（連冠軍 10 人參加）才有 BB
-  const POINTS = [20, 18, 16, 14, 12, 10, 8, 6];      // 淨桿第 1 到 8 名的積分
-  const CHAMPION_POINTS = 20, OTHER_POINTS = 4;       // 總桿冠軍；其他有來的人，BB 也是
   const TARGET = 72;                                  // 淨桿低於這個，差點再扣
   // 差點分五段：9 以下、10 到 18、19 到 26、27 到 34、35 以上。用這個月打球時的差點來分段。
   const band = (h) => (h <= 9 ? 0 : h <= 18 ? 1 : h <= 26 ? 2 : h <= 34 ? 3 : 4);
@@ -114,7 +112,7 @@
     const came = Object.entries(data.entries || {})
       .map(([id, e]) => ({ id, g: Number(e.g), h: Number(e.h), net: Number(e.g) - Number(e.h) }))
       .filter((x) => x.g > 0 && Number.isFinite(x.net));
-    // 差點 0 是還沒有差點的新人：只列出總桿，不排名、沒有積分、不能當總桿冠軍，也不算進 BB 的人數
+    // 差點 0 是還沒有差點的新人：只列出總桿，不排名、不能當總桿冠軍，也不算進 BB 的人數
     const unranked = came.filter((x) => !x.h).sort((a, b) => a.g - b.g).map(({ id, g }) => ({ id, g }));
     const list = came.filter((x) => x.h);
 
@@ -146,11 +144,10 @@
       x.award = AWARD_BY_RANK[x.rank] || '';
       if (x.rank >= 10 && x.rank * 4 > list.length * 3) x.award = ''; // 章程：跳獎看當天有差點的人數，名次要在 3/4 以內（第 10 名要 14 人，第 15 名要 20 人）
       if (n >= BB_MIN && x.rank === n - 1) x.award = 'BB'; // 只拿 BB，原本那個名次的獎從缺
-      x.points = x.award === 'BB' ? OTHER_POINTS : POINTS[i] ?? OTHER_POINTS;
       x.next = nextHandicap(x.h, x.net, x.award === 'BB' ? 0 : x.rank);
     });
 
-    if (champion) { champion.points = CHAMPION_POINTS; champion.next = nextHandicap(champion.h, champion.net, 0); }
+    if (champion) champion.next = nextHandicap(champion.h, champion.net, 0);
 
     const here = new Set(came.map((x) => x.id));
     const hand = {};
@@ -179,23 +176,6 @@
 
   // 有排名的人（總桿冠軍和淨桿名次），不含還沒有差點的
   const everyone = (r) => (r.champion ? [r.champion, ...r.ranks] : r.ranks);
-
-  // 一個年度的積分，從 0 開始，把已公布的月份加起來。每次重算，所以改舊月份會自動跟著對。
-  // upTo：只算到這個月（含），成績圖片用。
-  function standings(all, year, upTo) {
-    const sum = {}, extra = {}; // extra：還沒有差點時打的次數
-    const ids = upTo ? all.order.slice(0, all.order.indexOf(upTo) + 1) : all.order;
-    for (const id of ids) {
-      const r = all.byId[id];
-      if (r.year !== Number(year)) continue;
-      for (const x of everyone(r)) { const s = (sum[x.id] ||= { id: x.id, points: 0, times: 0 }); s.points += x.points; s.times += 1; }
-      for (const x of r.unranked) extra[x.id] = (extra[x.id] || 0) + 1;
-    }
-    for (const s of Object.values(sum)) s.times += extra[s.id] || 0;
-    const list = Object.values(sum).sort((a, b) => b.points - a.points);
-    list.forEach((x, i) => { x.place = i && list[i - 1].points === x.points ? list[i - 1].place : i + 1; });
-    return list;
-  }
 
   // 公布（data）或收回（data = null）一個月時，要存哪些東西：
   //   next     { 月份 id: { 球員 id: 下次差點 } }，跟著那個月的公布內容一起存，之後才知道當時換成多少
@@ -258,6 +238,6 @@
   };
   const sameData = (a, b) => JSON.stringify(clean(a)) === JSON.stringify(clean(b));
 
-  root.GolfLogic = { HAND, AD, useRanges, spanOf, spanText, rangeText, monthsOf, rangeChoices, withRange, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, standings, plan, laterChanges, clean, sameData };
+  root.GolfLogic = { HAND, AD, useRanges, spanOf, spanText, rangeText, monthsOf, rangeChoices, withRange, monthId, orderOf, yearOf, dateText, tieKey, nextHandicap, newGames, firstHandicap, startHandicap, followFirst, everyone, computeMonth, computeAll, plan, laterChanges, clean, sameData };
   if (typeof module !== 'undefined') module.exports = root.GolfLogic;
 })(typeof window !== 'undefined' ? window : globalThis);

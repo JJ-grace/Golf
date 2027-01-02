@@ -54,23 +54,19 @@
   const NO_HCP = '還沒有差點';
   const hcpText = (h) => (Number(h) ? '差點 ' + esc(h) : NO_HCP);
 
-  // 算到這個月（含）的年度積分：{ 球員 id: 積分 }
-  const pointsAt = (all, r) => Object.fromEntries(L.standings(all, r.year, r.id).map((x) => [x.id, x.points]));
-
-  // pts：有給就在每個人下面多寫積分（成績頁）；檢查的畫面還沒公布，不寫
-  function resultList(r, pts) {
+  function resultList(r) {
     const why = r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : '';
     const champ = `<div class="champ">總桿冠軍<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>${r.champion ? `${r.champion.g} 桿<div class="more"><span>差點 ${r.champion.h}</span><span>淨桿 ${r.champion.g - r.champion.h}</span></div>` : ''}${why}</div>`;
-    const rows = r.ranks.map((x) => pts ? `<div class="row full"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net red">${x.net}</span><div class="three"><span>總桿 ${x.g}</span><span>差點 ${x.h}</span><span>積分 ${pts[x.id]}</span></div></div>` : `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net red">${x.net}</span></div>`).join('');
+    const rows = r.ranks.map((x) => `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net red">${x.net}</span></div>`).join('');
     const list = (r.ranks.length ? `<div class="head"><span>名次</span><span class="red">淨桿</span></div>${rows}` : '') + (r.unranked.length ? `<div class="head none"><span>${NO_HCP}，不排名</span></div>${r.unranked.map((x) => `<div class="row"><span class="k"></span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}</span></div></div>`).join('')}` : '');
     return { champ, list };
   }
 
   // 成績頁上面的總桿冠軍。名字和桿數同一行，名字長就縮小，再長就把桿數放下一行（--n 是名字大約幾個字寬）
-  function champBand(r, pts) {
+  function champBand(r) {
     const k = r.champion, name = k ? nameOf(k.id) : '從缺';
     const wide = [...name].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.65 : 1.05), 0);
-    return `<div class="band"><div class="cap">總桿冠軍</div><div class="nm" style="--n:${wide.toFixed(2)}"><span>${esc(name)}</span>${k ? ` <span class="st"><i>${k.g}</i> 桿</span>` : ''}</div>${k ? `<div class="sub"><span>差點 ${k.h}</span><span>淨桿 ${k.g - k.h}</span><span>積分 ${pts[k.id]}</span></div>` : ''}${r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : ''}</div>`;
+    return `<div class="band"><div class="cap">總桿冠軍</div><div class="nm" style="--n:${wide.toFixed(2)}"><span>${esc(name)}</span>${k ? ` <span class="st"><i>${k.g}</i> 桿</span>` : ''}</div>${k ? `<div class="sub"><span>差點 ${k.h}</span><span>淨桿 ${k.g - k.h}</span></div>` : ''}${r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : ''}</div>`;
   }
 
   function pad({ title, sub, value, old, code, msg, left, right, ok }) {
@@ -88,9 +84,9 @@
       const id = all.byId[ui.month] ? ui.month : all.order[all.order.length - 1];
       const enter = `<div class="foot">${btn('enter', '輸入成績')}</div>`;
       if (!id) return `<div class="top"><div class="team">${esc(team())}</div><h1>還沒有公布成績</h1></div>${enter}`;
-      const r = all.byId[id], pts = pointsAt(all, r), { list } = resultList(r, pts);
+      const r = all.byId[id], { list } = resultList(r);
       const prizes = prizesOf(r);
-      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${all.order.length > 1 ? btn('choose', '選月份', 'choose') : ''}</div>${champBand(r, pts)}
+      return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${all.order.length > 1 ? btn('choose', '選月份', 'choose') : ''}</div>${champBand(r)}
         ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
         <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
         <div style="margin-top:12px">${btn('champs', '看整年冠軍')}</div>${enter}`;
@@ -110,14 +106,6 @@
         const r = all.byId[L.monthId(y, m)];
         return `<div class="row"><span class="k" style="width:70px;text-align:left">${m} 月</span><div class="who">${r ? `<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>` : '還沒公布'}</div>${r && r.champion ? `<span class="net" style="width:auto">${r.champion.g} 桿</span>` : ''}</div>`;
       }).join(''));
-    },
-
-    // 積分排名：成績頁的鈕拿掉了（TY 2027-01-02），畫面先留著
-    points() {
-      const all = L.computeAll(S.months), list = L.standings(all, ui.year);
-      const last = all.order.filter((id) => all.byId[id].year === ui.year).pop();
-      return `${back()}<h1>${ui.year + L.AD} 年度積分</h1><p>算到 ${L.dateText(all.byId[last])}</p>
-        <div class="head"><span>名次</span><span>積分</span></div>` + list.map((x) => `<div class="row"><span class="k">${x.place}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>打了 ${x.times} 次</span></div><span class="net" style="width:auto">${x.points}</span></div>`).join('');
     },
 
     login() {
@@ -192,7 +180,7 @@
       const warn = later.length ? `<div class="note"><b>後面的月份也會跟著變：</b>${later.map((x) => {
         const a = x.before && nameOf(x.before.id), b = x.after && nameOf(x.after.id);
         return `<p>${L.dateText(x)}：${a === b ? '名次會變' : `總桿冠軍從 ${esc(a || '從缺')} 變成 ${esc(b || '從缺')}`}</p>`;
-      }).join('')}<p>積分也會重算</p></div>` : '';
+      }).join('')}</div>` : '';
       return `${back('回去改成績')}<h1>${same ? L.dateText(m) + '已經公布' : '先檢查，再公布'}</h1><p>${same ? '大家現在看到的就是這樣' : '這些現在只有你看得到'}</p>${failNote()}
         ${ties}
         ${blocked ? '' : `<div class="champ" style="background:var(--soft);text-align:center;padding:2px">${champ.replace('class="champ"', 'class="champ" style="margin:0;background:none"')}</div>${list}${hcps}`}
@@ -327,8 +315,7 @@
     if (making === id) making = '';
     const r = L.computeAll(S.months).byId[id];
     if (!r || ui.at !== 'photo' || ui.id !== id) return; // 等字體的時候已經離開了
-    const points = pointsAt(L.computeAll(S.months), r);
-    const canvas = window.drawGolfPicture(r, nameOf, (pid) => points[pid], team(), prizesOf(r), ready);
+    const canvas = window.drawGolfPicture(r, nameOf, team(), prizesOf(r), ready);
     const url = canvas.toDataURL('image/png');
     const bytes = Uint8Array.from(atob(url.split(',')[1]), (c) => c.charCodeAt(0));
     shot = { id, url, blob: new Blob([bytes], { type: 'image/png' }), name: `${L.dateText(r).replace(/ /g, '')}成績.png` };
@@ -397,10 +384,6 @@
       const all = L.computeAll(S.months);
       push({ at: 'champs', year: (all.byId[ui.month] || all.byId[all.order[all.order.length - 1]]).year });
     },
-    points: () => {
-      const all = L.computeAll(S.months);
-      push({ at: 'points', year: (all.byId[ui.month] || all.byId[all.order[all.order.length - 1]]).year });
-    },
     enter: () => push({ at: isAdmin() ? 'months' : 'login' }),
     open: (d) => push({ at: 'entry', id: d.id }),
     who: (d) => { ui.msg = ''; push({ at: 'pad', id: ui.id, pid: d.id }); },
@@ -461,7 +444,7 @@
       const m = getMonth(ui.id);
       if (people(m)) { ui.msg = ''; return push({ at: 'check', id: ui.id }); }
       if (!m.published) return stay({ msg: '還沒有輸入任何人' });
-      push({ at: 'ask', what: 'unpublish', id: ui.id, title: `收回 ${L.dateText(m)}成績？`, text: '這個月已經沒有人。收回後，大家就看不到這個月了，積分和差點也會換回來。' + (L.laterChanges(S.months, { id: m.id, data: draftOf(m) }).length ? '後面月份的總桿冠軍或名次也會跟著變。' : ''), yes: '收回', no: '不要' });
+      push({ at: 'ask', what: 'unpublish', id: ui.id, title: `收回 ${L.dateText(m)}成績？`, text: '這個月已經沒有人。收回後，大家就看不到這個月了，差點也會換回來。' + (L.laterChanges(S.months, { id: m.id, data: draftOf(m) }).length ? '後面月份的總桿冠軍或名次也會跟著變。' : ''), yes: '收回', no: '不要' });
     },
     yes() {
       if (ui.what === 'unpublish') {

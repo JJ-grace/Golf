@@ -18,15 +18,15 @@
     const jobs = [
       ['700 90px "Golf Serif"', '總桿冠軍從缺特別獎年月成績 0123456789' + team + (r.champion ? nameOf(r.champion.id) : '')],
       ['700 60px "Golf Sans"', '冠亞季殿軍跳獎近洞老鷹博蒂淨桿次 0123456789BLucky' + names],
-      ['500 50px "Golf Sans"', '名次姓總桿差點淨積分獎項今年拿過了改排， 0123456789' + r.skipped.map((x) => nameOf(x.id)).join('') + (r.unranked.length ? NONE : '')],
+      ['500 50px "Golf Sans"', '名次姓總桿差點淨獎項今年拿過了改排， 0123456789' + r.skipped.map((x) => nameOf(x.id)).join('') + (r.unranked.length ? NONE : '')],
     ];
     const all = Promise.all([window.golfSheet('serif'), window.golfSheet('sans')]).then(() => Promise.all(jobs.map(([f, t]) => document.fonts.load(f, t))));
     return Promise.race([all.then(() => true, () => false), new Promise((k) => setTimeout(() => k(false), WAIT))]);
   };
 
-  // r：computeAll 的一個月；nameOf(id)；pointsOf(id) 是算到這個月的積分；prizes：[{ award: '近洞獎', people: [[姓名, 次數], …] }, …]
+  // r：computeAll 的一個月；nameOf(id)；prizes：[{ award: '近洞獎', people: [[姓名, 次數], …] }, …]
   // ready：loadGolfFonts 的結果
-  window.drawGolfPicture = function (r, nameOf, pointsOf, team, prizes, ready) {
+  window.drawGolfPicture = function (r, nameOf, team, prizes, ready) {
     const canvas = document.createElement('canvas'), c = canvas.getContext('2d');
     canvas.width = W; canvas.height = 100;
     const SERIF = (ready ? '"Golf Serif",' : '') + '"Songti TC","Noto Serif CJK TC",serif';
@@ -42,7 +42,7 @@
     const line = (x0, y, x1, color, h) => { c.fillStyle = color; c.fillRect(x0, y, x1 - x0, h || 2); };
 
     const has = !!r.champion, champ = has ? nameOf(r.champion.id) : '從缺', date = window.GolfLogic.dateText(r) + '成績';
-    // 比例照第一張圖：標題、名字和桿數同一行、差點淨桿積分一行
+    // 比例照第一張圖：標題、名字和桿數同一行、差點淨桿一行
     const gap = 56, strokes = has ? String(r.champion.g) : '';
     const champW = (z) => { serif(z); let w = width(champ, 6); if (has) { w += gap + width('桿', 0) + 16; serif(Math.round(z * 1.1)); w += c.measureText(strokes).width; } return w; };
     let big = 100; while (champW(big) > R - L - 20 && big > 40) big -= 2;
@@ -81,21 +81,21 @@
     }
     if (has) {
       c.fillStyle = PAPER; c.textAlign = 'center'; sans(56, 500);
-      [['差點', r.champion.h], ['淨桿', r.champion.g - r.champion.h], ['積分', pointsOf(r.champion.id)]].forEach(([t, n], i) => c.fillText(t + ' ' + n, mid + (i - 1) * 300, statsY));
-      for (const k of [-1, 1]) line(mid + k * 150 - 1, statsY - 44, mid + k * 150 + 1, GOLD, 50);
+      [['差點', r.champion.h], ['淨桿', r.champion.g - r.champion.h]].forEach(([t, n], i) => { c.textAlign = i ? 'left' : 'right'; c.fillText(t + ' ' + n, mid + (i ? 44 : -44), statsY); });
+      line(mid - 1, statsY - 44, mid + 1, GOLD, 50);
     }
     c.fillStyle = PAPER; sans(42); c.textAlign = 'center'; skipLines.forEach((t, i) => c.fillText(t, mid, skipY + i * 56));
 
     // 表格：數字靠右對齊
-    const X = { rank: 104, name: 148, g: 452, h: 576, net: 713, pts: 837 };
+    const X = { rank: 104, name: 148, g: 500, h: 652, net: 806 };
     c.fillStyle = INK; sans(42, 500); const hy = top + pad + 58;
-    c.textAlign = 'right'; c.fillText('總桿', X.g, hy); c.fillText('差點', X.h, hy); c.fillText('積分', X.pts, hy); c.fillText('獎項', R, hy);
+    c.textAlign = 'right'; c.fillText('總桿', X.g, hy); c.fillText('差點', X.h, hy); c.fillText('獎項', R, hy);
     c.textAlign = 'left'; c.fillText('名次', L - 2, hy); c.fillText('姓名', X.name, hy);
     c.fillStyle = RED; c.textAlign = 'right'; sans(46, 700); c.fillText('淨桿', X.net, hy);
     line(L, tableY, R, GOLD, 3);
     r.ranks.forEach((p, i) => {
       const b = tableY + i * ROW + 62;
-      c.fillStyle = INK; c.textAlign = 'right'; sans(50, 500); c.fillText(p.rank, X.rank, b); c.fillText(p.g, X.g, b); c.fillText(p.h, X.h, b); c.fillText(pointsOf(p.id), X.pts, b);
+      c.fillStyle = INK; c.textAlign = 'right'; sans(50, 500); c.fillText(p.rank, X.rank, b); c.fillText(p.g, X.g, b); c.fillText(p.h, X.h, b);
       c.fillStyle = RED; sans(60, 700); c.fillText(p.net, X.net, b + 2); c.fillStyle = INK;
       c.textAlign = 'left'; sans(50, 500); const gw = c.measureText(String(p.g)).width; fitted((s) => sans(s, 700), nameOf(p.id), 60, X.g - gw - 24 - X.name); c.fillText(nameOf(p.id), X.name, b + 5);
       if (p.award) { c.fillStyle = GREEN; c.textAlign = 'right'; sans(/[a-z]/.test(p.award) ? 44 : 48, 700); c.fillText(p.award, R, b + 2); }

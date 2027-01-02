@@ -99,7 +99,7 @@ main{padding-inline:12px}.big{font-size:46px}.big.code{font-size:34px}.top{margi
 
 .address{user-select:all;-webkit-user-select:all;overflow-wrap:anywhere;border:2px solid #555;border-radius:12px;padding:12px;margin:14px 0}
 
-/* 看成績的畫面（成績、圖片、整年冠軍、積分）：米白底、深綠字、淡金線。輸入的畫面維持白底 */
+/* 看成績的畫面（成績、圖片、整年冠軍）：米白底、深綠字、淡金線。輸入的畫面維持白底 */
 .look{--ink:#1b2620;--green:#14382a;--gold:#a98a4e;--rule:#d3c9ad;--net:#9c2718;background:#f7f2e6}
 html:has(.look){background:#f7f2e6}
 .look h1,.look .top .team,.look .cap,.look .nm,.look .special,.look .cal{font-family:"Golf Serif","Songti TC","Noto Serif CJK TC",serif;font-weight:700;color:var(--green)}
@@ -116,9 +116,6 @@ html:has(.look){background:#f7f2e6}
 .look .head{border-bottom:2px solid var(--gold);font-weight:500;padding-top:16px}
 .look .row{border-bottom-color:var(--rule)}
 .look .row .k{font-weight:500}
-/* 名字和獎項一行，總桿、差點、積分在下面一行，淨桿在右邊 */
-.look .row.full{display:grid;grid-template:"k who tag net" auto "k three three net" auto/32px 1fr auto auto;column-gap:10px;row-gap:1px}
-.full .k{grid-area:k}.full .who{grid-area:who}.full .tag{grid-area:tag}.full .net{grid-area:net}.full .three{grid-area:three;display:flex;flex-wrap:wrap;gap:0 14px;font-size:18px;white-space:nowrap}
 .look .net{color:var(--green)}.look .net.red,.look .head .red{color:var(--net);font-weight:700}
 .head.none{font-weight:500}.look .head.none{margin-top:14px}
 .look .tag{background:none;color:var(--green);padding:0;font-size:22px}
@@ -134,4 +131,5 @@ html:has(.look){background:#f7f2e6}
 .look .btn[disabled]{border-color:#c9c1aa;color:#5f6257;background:#efe9d9}
 .look .foot{border-top-color:var(--rule)}
 .look .shot{border:1.5px solid var(--gold);border-radius:0}.shot.blank{aspect-ratio:1080/2000;background:#efe9d9}
-@media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:21px}.sub span{padding:0 9px}.look .row.full{grid-template-columns:28px 1fr auto auto;column-gap:8px}.full .three{font-size:17px;gap:0 8px}.look .prize{gap:14px}}
+@media(max-width:350px){.look .top h1{font-size:30px}.look .row{gap:8px}.look .row .k{font-size:22px}.look .tag{font-size:20px;padding:0}.sub{font-size:21px}.sub span{padding:0 9px}.look .prize{gap:14px}}
+@media(min-width:351px){.look .row .who span{font-size:20px}}
