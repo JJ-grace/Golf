@@ -7,7 +7,7 @@
   // 載一份字體的清單（fonts/serif.css 或 fonts/sans.css）。清單很長，用到才載
   window.golfSheet = (name) => sheets[name] || (sheets[name] = new Promise((ok, no) => {
     const el = document.createElement('link');
-    el.rel = 'stylesheet'; el.href = 'fonts/' + name + '.css?v=1'; el.onload = () => ok();
+    el.rel = 'stylesheet'; el.href = 'fonts/' + name + '.css?v=2'; el.onload = () => ok();
     el.onerror = () => { delete sheets[name]; el.remove(); no(new Error(name)); };
     document.head.append(el);
   }));
