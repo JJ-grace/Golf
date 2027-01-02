@@ -93,7 +93,7 @@
       return `<div class="top"><div class="team">${esc(team())}</div><h1>${L.dateText(r)}成績</h1>${all.order.length > 1 ? btn('choose', '選月份', 'choose') : ''}</div>${champBand(r, pts)}
         ${list}${prizes.length ? '<h2 class="special">特別獎</h2>' : ''}${prizes.map((p) => `<div class="prize"><b>${p.award}</b><div>${p.people.map(([name, k]) => `<span>${esc(name)}${k > 1 ? `<i>${k} 次</i>` : ''}</span>`).join('')}</div></div>`).join('')}
         <div style="margin-top:24px">${btn('photo', '看成績圖片', 'go', `data-id="${id}"`)}</div>
-        <div class="two" style="margin-top:12px">${btn('champs', '看整年冠軍')}${btn('points', '看積分')}</div>${enter}`;
+        <div style="margin-top:12px">${btn('champs', '看整年冠軍')}</div>${enter}`;
     },
 
     // 選月份：公布過的都列出來，最新的在最上面
@@ -112,6 +112,7 @@
       }).join(''));
     },
 
+    // 積分排名：成績頁的鈕拿掉了（TY 2027-01-02），畫面先留著
     points() {
       const all = L.computeAll(S.months), list = L.standings(all, ui.year);
       const last = all.order.filter((id) => all.byId[id].year === ui.year).pop();
