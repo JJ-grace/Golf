@@ -115,6 +115,7 @@ html:has(.look){background:#f7f2e6}
 .look .row{border-bottom-color:var(--rule)}
 .look .row .k{font-weight:500}
 .look .net{color:var(--green)}.look .net.red,.look .head .red{color:var(--net);font-weight:700}
+.head.none{font-weight:500}.look .head.none{margin-top:14px}
 .look .tag{background:none;color:var(--green);padding:0;font-size:22px}
 .look .special{text-align:left;letter-spacing:.14em;font-size:29px;margin:32px 0 0;padding-bottom:8px;border-bottom:2px solid var(--gold)}
 .look .prize{background:none;border-radius:0;overflow:visible;margin:0;border-bottom:1.5px solid var(--rule);gap:20px;padding:8px 0}

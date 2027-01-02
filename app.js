@@ -47,11 +47,14 @@
   const saveText = () => ({ saving: '存檔中…', slow: '網路比較慢，還在存…', failed: '' }[S.saving] ?? '都存好了');
   const failNote = () => (S.saving === 'failed' ? `<div class="note"><p class="bad">還沒存到，先不要關掉。</p>${btn('retry', '再存一次')}</div>` : '');
 
+  const NO_HCP = '還沒有差點';
+  const hcpText = (h) => (Number(h) ? '差點 ' + esc(h) : NO_HCP);
+
   function resultList(r) {
     const why = r.skipped.length ? `<div class="why">${r.skipped.map((x) => esc(nameOf(x.id)) + ' ' + x.g + ' 桿，今年拿過了，改排淨桿').join('<br>')}</div>` : '';
     const champ = `<div class="champ">總桿冠軍<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>${r.champion ? `${r.champion.g} 桿<div class="more"><span>差點 ${r.champion.h}</span><span>淨桿 ${r.champion.g - r.champion.h}</span></div>` : ''}${why}</div>`;
     const rows = r.ranks.map((x) => `<div class="row"><span class="k">${x.rank}</span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}<i>差點 ${x.h}</i></span></div>${x.award ? `<span class="tag">${esc(x.award)}</span>` : ''}<span class="net red">${x.net}</span></div>`).join('');
-    const list = r.ranks.length ? `<div class="head"><span>名次</span><span class="red">淨桿</span></div>${rows}` : '';
+    const list = (r.ranks.length ? `<div class="head"><span>名次</span><span class="red">淨桿</span></div>${rows}` : '') + (r.unranked.length ? `<div class="head none"><span>${NO_HCP}，不排名</span></div>${r.unranked.map((x) => `<div class="row"><span class="k"></span><div class="who"><b>${esc(nameOf(x.id))}</b><span>總桿 ${x.g}</span></div></div>`).join('')}` : '');
     return { champ, list };
   }
 
@@ -92,7 +95,7 @@
     champs() {
       const all = L.computeAll(S.months);
       const y = ui.year;
-      return `${back()}<h1>${y + L.AD} 年度總桿冠軍</h1><p>6 月到隔年 5 月，一個人只能拿一次</p>` + byYear(y, (list) => list.map((m) => {
+      return `${back()}<h1>${y + L.AD} 年度總桿冠軍</h1><p>9 月到隔年 8 月，一個人只能拿一次</p>` + byYear(y, (list) => list.map((m) => {
         const r = all.byId[L.monthId(y, m)];
         return `<div class="row"><span class="k" style="width:70px;text-align:left">${m} 月</span><div class="who">${r ? `<b>${r.champion ? esc(nameOf(r.champion.id)) : '從缺'}</b>` : '還沒公布'}</div>${r && r.champion ? `<span class="net" style="width:auto">${r.champion.g} 桿</span>` : ''}</div>`;
       }).join(''));
@@ -113,7 +116,7 @@
       const ids = L.SEASON.map((m) => L.monthId(year(), m));
       // 粗框提示接下來該填的月份：最後公布的下一個月；都還沒公布就用今天的月份
       const last = ids.reduce((k, id, i) => (getMonth(id).published ? i : k), -1);
-      const now = new Date(), nowId = L.monthId(now.getFullYear() - L.AD - (now.getMonth() < 5 ? 1 : 0), now.getMonth() + 1);
+      const now = new Date(), nowId = L.monthId(now.getFullYear() - L.AD - (now.getMonth() + 1 < L.SEASON[0] ? 1 : 0), now.getMonth() + 1);
       const next = last >= 0 ? ids[last + 1] : ids.includes(nowId) ? nowId : ids[0];
       return `${back('回成績頁')}<h1>要輸入哪個月？</h1>${failNote()}
         ${byYear(year(), (list) => `<div class="two">${list.map((mm) => {
@@ -147,7 +150,7 @@
       return back() + pad({
         title: p.name, sub: '總桿多少？', value: ui.buf ?? (e ? e.g : ''), old: ui.buf == null, msg: ui.msg,
         right: '<button class="w" data-act="absent">沒來</button>',
-      }) + `<div class="hcp"><span>差點 ${esc(h)}</span>${btn('hcp', '改差點')}</div>`;
+      }) + `<div class="hcp"><span>${hcpText(h)}</span>${btn('hcp', '改差點')}</div>`;
     },
 
     check() {
@@ -207,7 +210,7 @@
     },
 
     manage() {
-      const row = (p) => `<div class="pickrow"><div><b>${esc(p.name)}</b>${p.active === false ? '已拿掉' : '差點 ' + esc(p.hcp)}</div>${btn('edit', p.active === false ? '放回來' : '修改', '', `data-id="${esc(p.id)}"`)}</div>`;
+      const row = (p) => `<div class="pickrow"><div><b>${esc(p.name)}</b>${p.active === false ? '已拿掉' : hcpText(p.hcp)}</div>${btn('edit', p.active === false ? '放回來' : '修改', '', `data-id="${esc(p.id)}"`)}</div>`;
       const gone = roster().filter((p) => p.active === false);
       return `${back()}<h1>名單、網址和管理碼</h1>${failNote()}
         <div class="stack" style="margin-top:12px">${btn('add', '加新球員')}${btn('address', '給大家看的網址')}<div class="two">${btn('newcode', '改管理碼')}${btn('newyear', '換年度')}</div></div>
@@ -219,7 +222,7 @@
       const p = ui.pid ? player(ui.pid) : null;
       return `${back()}<h1>${p ? '修改球員' : '加新球員'}</h1>
         <label for="pname">姓名</label><input id="pname" autocomplete="off" maxlength="12" value="${esc(ui.name)}">
-        <label for="phcp">差點</label><input id="phcp" inputmode="numeric" autocomplete="off" maxlength="2" value="${esc(ui.hcp)}">
+        <label for="phcp">差點，還沒有就填 0</label><input id="phcp" inputmode="numeric" autocomplete="off" maxlength="2" value="${esc(ui.hcp)}">
         ${p ? '<p>改差點不會動到以前的成績</p>' : ''}
         <p class="msg bad" role="alert">${esc(ui.msg)}</p>
         <div class="stack" style="margin-top:8px">${btn('saveplayer', '存起來', 'go')}${p ? btn('drop', '從名單拿掉') : ''}</div>`;
@@ -237,7 +240,7 @@
     },
 
     year() {
-      return back() + pad({ title: '哪一年？', sub: '從 6 月算起', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
+      return back() + pad({ title: '哪一年？', sub: '從 9 月算起', value: ui.buf ?? year() + L.AD, old: ui.buf == null, msg: ui.msg });
     },
 
     ask() {

@@ -2,7 +2,7 @@
 (function () {
   const W = 1080, L = 44, R = W - L;
   const INK = '#1b2620', GREEN = '#14382a', PAPER = '#f7f2e6', CAP = '#dcc58f', GOLD = '#a98a4e', RULE = '#d3c9ad', RED = '#9c2718';
-  const WAIT = 6000;
+  const WAIT = 6000, NONE = '還沒有差點，不排名';
   const sheets = {};
   // 載一份字體的清單（fonts/serif.css 或 fonts/sans.css）。清單很長，用到才載
   window.golfSheet = (name) => sheets[name] || (sheets[name] = new Promise((ok, no) => {
@@ -14,11 +14,11 @@
 
   // 圖片要用的字都載好是 true；太慢或載不到是 false。只抓這張圖真的有的字
   window.loadGolfFonts = function (r, nameOf, team, prizes) {
-    const names = r.ranks.map((x) => nameOf(x.id)).concat(prizes.flatMap((p) => p.people.map((x) => x[0]))).join('');
+    const names = r.ranks.concat(r.unranked).map((x) => nameOf(x.id)).concat(prizes.flatMap((p) => p.people.map((x) => x[0]))).join('');
     const jobs = [
       ['700 90px "Golf Serif"', '總桿冠軍從缺特別獎年月成績 0123456789' + team + (r.champion ? nameOf(r.champion.id) : '')],
       ['700 60px "Golf Sans"', '冠亞季殿軍跳獎近洞老鷹博蒂淨桿次 0123456789BLucky' + names],
-      ['500 50px "Golf Sans"', '名次姓總桿差點淨積分獎項今年拿過了改排， 0123456789' + r.skipped.map((x) => nameOf(x.id)).join('')],
+      ['500 50px "Golf Sans"', '名次姓總桿差點淨積分獎項今年拿過了改排， 0123456789' + r.skipped.map((x) => nameOf(x.id)).join('') + (r.unranked.length ? NONE : '')],
     ];
     const all = Promise.all([window.golfSheet('serif'), window.golfSheet('sans')]).then(() => Promise.all(jobs.map(([f, t]) => document.fonts.load(f, t))));
     return Promise.race([all.then(() => true, () => false), new Promise((k) => setTimeout(() => k(false), WAIT))]);
@@ -65,7 +65,7 @@
       }
       return { award, rows, h: rows.length * LINE + 20 };
     });
-    const pad = 8, tableY = top + pad + TH, endTable = tableY + r.ranks.length * ROW, PH = cards.length ? 160 + cards.reduce((n, k) => n + k.h, 0) : 0;
+    const pad = 8, tableY = top + pad + TH, endTable = tableY + (r.ranks.length + r.unranked.length) * ROW, PH = cards.length ? 160 + cards.reduce((n, k) => n + k.h, 0) : 0;
     canvas.height = endTable + PH + 56;
 
     c.fillStyle = PAPER; c.fillRect(0, 0, W, canvas.height); c.textBaseline = 'alphabetic';
@@ -99,7 +99,14 @@
       c.fillStyle = RED; sans(60, 700); c.fillText(p.net, X.net, b + 2); c.fillStyle = INK;
       c.textAlign = 'left'; sans(50, 500); const gw = c.measureText(String(p.g)).width; fitted((s) => sans(s, 700), nameOf(p.id), 60, X.g - gw - 24 - X.name); c.fillText(nameOf(p.id), X.name, b + 5);
       if (p.award) { c.fillStyle = GREEN; c.textAlign = 'right'; sans(/[a-z]/.test(p.award) ? 44 : 48, 700); c.fillText(p.award, R, b + 2); }
-      if (i < r.ranks.length - 1) line(L, tableY + (i + 1) * ROW, R, RULE, 2);
+      if (i < r.ranks.length + r.unranked.length - 1) line(L, tableY + (i + 1) * ROW, R, RULE, 2);
+    });
+    r.unranked.forEach((p, k) => { // 還沒有差點的人排在最後，只寫總桿
+      const i = r.ranks.length + k, b = tableY + i * ROW + 62;
+      c.fillStyle = INK; c.textAlign = 'right'; sans(50, 500); c.fillText(p.g, X.g, b); const gw = c.measureText(String(p.g)).width;
+      sans(44, 500); c.fillText(NONE, R, b);
+      c.textAlign = 'left'; fitted((s) => sans(s, 700), nameOf(p.id), 60, X.g - gw - 24 - X.name); c.fillText(nameOf(p.id), X.name, b + 5);
+      if (k < r.unranked.length - 1) line(L, tableY + (i + 1) * ROW, R, RULE, 2);
     });
     line(L, endTable, R, GOLD, 3);
 

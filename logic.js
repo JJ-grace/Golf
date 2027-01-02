@@ -14,7 +14,7 @@
     { key: 'eagle', name: '老鷹獎', max: 3 },
     { key: 'birdie', name: '博蒂獎', max: 6 },
   ];
-  const SEASON = [6, 7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5]; // 年度從 6 月到隔年 5 月
+  const SEASON = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6, 7, 8]; // 年度從 9 月到隔年 8 月（115 年度的紙本成績單）
 
   const seasonIndex = (month) => SEASON.indexOf(Number(month));
   const monthId = (year, month) => year + '-' + String(month).padStart(2, '0');
@@ -38,9 +38,12 @@
   function computeMonth(data, barred) {
     barred = barred || new Set();
     const ties = data.ties || {};
-    const list = Object.entries(data.entries || {})
+    const came = Object.entries(data.entries || {})
       .map(([id, e]) => ({ id, g: Number(e.g), h: Number(e.h), net: Number(e.g) - Number(e.h) }))
       .filter((x) => x.g > 0 && Number.isFinite(x.net));
+    // 差點 0 是還沒有差點的新人：只列出總桿，不排名、沒有積分、不能當總桿冠軍，也不算進 BB 的人數
+    const unranked = came.filter((x) => !x.h).sort((a, b) => a.g - b.g).map(({ id, g }) => ({ id, g }));
+    const list = came.filter((x) => x.h);
 
     // 總桿和差點都一樣才算完全同分（淨桿和差點都一樣時，總桿也一定一樣），所以一組只要比一次年紀。
     const byKey = {};
@@ -75,10 +78,10 @@
 
     if (champion) { champion.points = CHAMPION_POINTS; champion.next = nextHandicap(champion.h, champion.net, 0); }
 
-    const came = new Set(list.map((x) => x.id));
+    const here = new Set(came.map((x) => x.id));
     const hand = {};
-    for (const { key } of HAND) hand[key] = ((data.hand || {})[key] || []).filter((id) => came.has(id));
-    return { count: list.length, champion, skipped, ranks, groups, unsolved: groups.filter((x) => !x.order), hand };
+    for (const { key } of HAND) hand[key] = ((data.hand || {})[key] || []).filter((id) => here.has(id));
+    return { count: list.length, champion, skipped, ranks, unranked, groups, unsolved: groups.filter((x) => !x.order), hand };
   }
 
   // 依月份先後算每個已公布的月份，冠軍不重複要看同年度較早的月份。
@@ -100,18 +103,21 @@
     return { byId: out, order: list.map((m) => m.id) };
   }
 
+  // 有排名的人（總桿冠軍和淨桿名次），不含還沒有差點的
   const everyone = (r) => (r.champion ? [r.champion, ...r.ranks] : r.ranks);
 
   // 一個年度的積分，從 0 開始，把已公布的月份加起來。每次重算，所以改舊月份會自動跟著對。
   // upTo：只算到這個月（含），成績圖片用。
   function standings(all, year, upTo) {
-    const sum = {};
+    const sum = {}, extra = {}; // extra：還沒有差點時打的次數
     const ids = upTo ? all.order.slice(0, all.order.indexOf(upTo) + 1) : all.order;
     for (const id of ids) {
       const r = all.byId[id];
       if (r.year !== Number(year)) continue;
       for (const x of everyone(r)) { const s = (sum[x.id] ||= { id: x.id, points: 0, times: 0 }); s.points += x.points; s.times += 1; }
+      for (const x of r.unranked) extra[x.id] = (extra[x.id] || 0) + 1;
     }
+    for (const s of Object.values(sum)) s.times += extra[s.id] || 0;
     const list = Object.values(sum).sort((a, b) => b.points - a.points);
     list.forEach((x, i) => { x.place = i && list[i - 1].points === x.points ? list[i - 1].place : i + 1; });
     return list;
@@ -141,7 +147,7 @@
       let to = null;
       if (was && was.id === id && nowId !== id) { if (p.hcp === applied) to = Number(was.published.entries[p.id].h); } // 改成沒來，或整個月收回
       else if (now && was && was.id === nowId && applied != null) { if (now.next !== applied) to = now.next; }
-      else if (now && nowId === id && now.next !== now.h) to = now.next;
+      else if (now && nowId === id && (now.next !== now.h || p.hcp === 0)) to = now.next; // 原本沒有差點的，改好就有了
       if (to == null || to === p.hcp) continue;
       out.hcp[p.id] = to;
       for (const m of Object.values(months)) {
